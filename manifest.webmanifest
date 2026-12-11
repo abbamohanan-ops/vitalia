@@ -1,0 +1,9 @@
+{
+  "name": "Vitalia — Your Personal Health Companion",
+  "short_name": "Vitalia",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f5f0",
+  "theme_color": "#718b78",
+  "description": "A personal health planning and tracking app."
+}
