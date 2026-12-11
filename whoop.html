@@ -1,1 +1,48 @@
-<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WHOOP · Vitalia</title></head><body><main><a href="./">← Vitalia</a><h1>WHOOP dashboard</h1><p id="status">Secure dashboard setup in progress.</p><label>Email <input id="email" type="email"></label><label>Supabase publishable key <input id="key" type="password"></label><button id="send">Send sign-in link</button><button id="refresh">Refresh</button><section id="metrics"></section></main><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="./whoop.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f5f6f1">
+<title>WHOOP · Vitalia</title>
+<style>
+:root{--ink:#24342d;--muted:#718078;--sage:#527765;--sage2:#e8efe9;--line:#e4e9e2;--paper:#fff;--bg:#f5f6f1;--gold:#b18a4a;--red:#a94d43}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+.wrap{max-width:1060px;margin:auto;padding:28px 22px 60px}.top{display:flex;align-items:center;justify-content:space-between;margin-bottom:34px}.brand{font-family:Georgia,serif;font-size:27px;letter-spacing:-.5px}.brand a{color:inherit;text-decoration:none}.eyebrow{color:var(--sage);font-size:11px;font-weight:800;letter-spacing:1.8px;text-transform:uppercase}
+h1{font:500 clamp(32px,5vw,48px)/1.1 Georgia,serif;margin:8px 0 12px;letter-spacing:-1px}.intro{color:var(--muted);max-width:650px;margin:0 0 26px}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:26px;box-shadow:0 10px 30px #24342d08;margin:20px 0}
+.auth-grid{display:grid;grid-template-columns:1fr 1.3fr;gap:14px}.field label{display:block;font-size:12px;font-weight:700;color:var(--muted);margin-bottom:7px}.field input{width:100%;height:46px;border:1px solid var(--line);border-radius:10px;padding:0 13px;font:inherit;color:var(--ink);background:#fff}.field input:focus{outline:2px solid #b9cdbf;outline-offset:1px}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.btn{border:0;border-radius:999px;padding:12px 20px;font:700 13px inherit;cursor:pointer}.primary{background:var(--sage);color:white}.secondary{background:var(--sage2);color:var(--sage)}.btn:disabled{opacity:.55;cursor:wait}
+.status{margin-top:16px;padding:13px 15px;border-radius:12px;background:#f3f5f1;color:var(--muted);font-size:13px}.status.good{background:#edf5ee;color:#376448}.status.bad{background:#fbefed;color:var(--red)}
+.section-head{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:32px 0 14px}.section-head h2{font:500 27px Georgia;margin:0}.section-head p{margin:4px 0 0;color:var(--muted);font-size:13px}
+.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}.metric{background:#fff;border:1px solid var(--line);border-radius:17px;padding:20px}.metric .label{color:var(--muted);font-size:12px;font-weight:700}.metric .value{font:500 32px Georgia;margin:9px 0 2px}.metric .unit{color:var(--muted);font-size:12px}
+.small{color:var(--muted);font-size:12px}.hidden{display:none!important}
+@media(max-width:700px){.wrap{padding:20px 15px 44px}.panel{padding:19px}.auth-grid{grid-template-columns:1fr}.metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.metric{padding:15px}.metric .value{font-size:27px}}
+@media(max-width:420px){.metrics{grid-template-columns:1fr 1fr}.top{margin-bottom:26px}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header class="top"><div class="brand"><a href="./">Vitalia</a></div><div class="eyebrow">Your health companion</div></header>
+<main>
+<div class="eyebrow">Connected health</div><h1>WHOOP dashboard</h1>
+<p class="intro">A clearer view of recovery, sleep, strain and activity. Your raw WHOOP records stay in your protected database; this page displays a concise summary.</p>
+<section class="panel" aria-labelledby="connect-title">
+<div class="eyebrow">Private connection</div><h2 id="connect-title" style="font:500 25px Georgia;margin:5px 0 8px">Sign in to Vitalia</h2>
+<p class="small" style="margin:0 0 18px">Use the email address authorised for this dashboard. We’ll send a secure confirmation link.</p>
+<div class="auth-grid">
+<div class="field"><label for="email">EMAIL ADDRESS</label><input id="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+<div class="field"><label for="key">SUPABASE PUBLISHABLE KEY</label><input id="key" type="password" autocomplete="off" placeholder="sb_publishable_…"></div>
+</div>
+<div class="actions"><button class="btn primary" id="send">Send secure sign-in link</button><button class="btn secondary" id="refresh">Refresh dashboard</button></div>
+<div id="status" class="status" role="status" aria-live="polite">Checking your secure sign-in session…</div>
+</section>
+<div id="dashboard" class="hidden">
+<div class="section-head"><div><div class="eyebrow">Latest readings</div><h2>Your WHOOP snapshot</h2><p id="sync-time">Synced data</p></div></div>
+<div id="metrics" class="metrics"></div>
+<p class="small" style="margin-top:15px">WHOOP metrics are informational, not a diagnosis. Vitalia will use trends alongside your food, glucose, activity and sleep logs when planning routines.</p>
+</div>
+</main>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./whoop.js?v=20261212-ui2"></script>
+</body></html>
