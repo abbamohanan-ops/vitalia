@@ -6,3 +6,6 @@ verify_jwt = false
 
 [functions.whoop-sync]
 verify_jwt = false
+
+[functions.whoop-dashboard]
+verify_jwt = true
