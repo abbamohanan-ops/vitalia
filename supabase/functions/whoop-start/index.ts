@@ -38,7 +38,10 @@ Deno.serve(async (req) => {
   await supabase.from("whoop_oauth_states").delete()
     .lt("created_at", new Date(Date.now() - 10 * 60 * 1000).toISOString());
   const { error } = await supabase.from("whoop_oauth_states").insert({ state_hash: stateHash });
-  if (error) return new Response("Could not start WHOOP authorization.", { status: 500, headers: corsHeaders });
+  if (error) {
+    console.error("WHOOP OAuth state insert failed", { code: error.code, message: error.message, details: error.details, hint: error.hint });
+    return new Response("Could not start WHOOP authorization. Check the whoop-start function logs.", { status: 500, headers: corsHeaders });
+  }
 
   const auth = new URL("https://api.prod.whoop.com/oauth/oauth2/auth");
   auth.searchParams.set("response_type", "code");
