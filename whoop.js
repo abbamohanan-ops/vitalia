@@ -63,7 +63,17 @@ async function loadDashboard(){
   if(!session){$("dashboard").classList.add("hidden");status("You are not signed in. Request a fresh secure email link to continue.");return;}
   status("Signed in. Loading your protected WHOOP summary…","good");
   const {data,error}=await sb.functions.invoke("whoop-dashboard");
-  if(error)throw error;
+  if(error){
+   let detail="";
+   try{
+    const response=error.context;
+    if(response&&typeof response.clone==="function"){
+     const body=await response.clone().json();
+     detail=body?.error||body?.message||"";
+    }
+   }catch(_){}
+   throw Error(detail||error.message||"The WHOOP dashboard function failed. Check its Supabase logs.");
+  }
   if(!data?.success)throw Error(data?.error||"Could not load WHOOP data.");
   const r=data.latest?.recovery||{},s=data.latest?.sleep||{},c=data.latest?.cycle||{};
   const root=$("metrics");root.replaceChildren(
