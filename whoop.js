@@ -47,13 +47,21 @@ async function processEmailLink(){
  if(session)await loadDashboard();
  else status("Connect your account using the email address authorised for Vitalia.");
 }
-function metric(label,value,unit){
+function metric(label,value,unit,indicator="Data recorded",tone="neutral",hint="",progress=null){
  const card=document.createElement("article");card.className="metric";
+ const top=document.createElement("div");top.className="metric-top";
  const l=document.createElement("div");l.className="label";l.textContent=label;
+ const pill=document.createElement("span");pill.className="pill "+tone;p illFix(pill,indicator);
+ top.append(l,pill);
+ const row=document.createElement("div");row.className="value-row";
  const v=document.createElement("div");v.className="value";v.textContent=value===null||value===undefined?"—":String(value);
- const u=document.createElement("div");u.className="unit";u.textContent=unit||"";
- card.append(l,v,u);return card;
+ const u=document.createElement("span");u.className="unit";u.textContent=unit||"";
+ row.append(v,u);card.append(top,row);
+ if(hint){const h=document.createElement("div");h.className="hint";h.textContent=hint;card.append(h);}
+ if(progress!==null&&Number.isFinite(Number(progress))){const meter=document.createElement("div");meter.className="meter "+tone;const fill=document.createElement("span");fill.style.width=Math.max(0,Math.min(100,Number(progress)))+"%";meter.append(fill);card.append(meter);}
+ return card;
 }
+function p illFix(pill,label){pill.textContent=label;}
 async function loadDashboard(){
  if(loading||!sb)return;
  loading=true;
