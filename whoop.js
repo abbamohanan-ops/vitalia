@@ -75,6 +75,47 @@ $("metrics").addEventListener("click",e=>{const card=e.target.closest("[data-met
 $("detail-close").addEventListener("click",()=>$("metric-detail").close());
 $("metric-detail").addEventListener("click",e=>{if(e.target===$("metric-detail"))$("metric-detail").close();});
 
+
+function average(values){const v=values.filter(x=>typeof x.value==="number"&&Number.isFinite(x.value)).map(x=>x.value);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null;}
+function dateMillis(item){const t=Date.parse(item.date||"");return Number.isFinite(t)?t:null;}
+function renderTrendCard(title,items,key,unit,digits=1,invert=false){
+ const valid=items.map(x=>({date:dateMillis(x),value:x[key]})).filter(x=>x.date!==null&&typeof x.value==="number"&&Number.isFinite(x.value)).sort((a,b)=>a.date-b.date);
+ const el=document.createElement("article");el.className="trend-card";
+ const now=valid.length?valid[valid.length-1].date:Date.now(),day=86400000;
+ const recent=valid.filter(x=>x.date>=now-7*day),prior=valid.filter(x=>x.date>=now-14*day&&x.date<now-7*day),month=valid.filter(x=>x.date>=now-30*day);
+ const a=average(recent),b=average(prior),m=average(month);
+ const delta=a!==null&&b!==null&&b!==0?(a-b)/Math.abs(b)*100:null;
+ const direction=delta===null?"na":Math.abs(delta)<3?"flat":((delta>0)!==invert?"up":"down");
+ const arrow=delta===null?"—":direction==="flat"?"→":delta>0?"↑":"↓";
+ const heading=document.createElement("h3");heading.textContent=title;
+ const meta=document.createElement("div");meta.className="trend-meta";
+ const label=document.createElement("span");label.textContent=recent.length+" recent readings";
+ const change=document.createElement("strong");change.className="trend-change "+direction;change.textContent=delta===null?"Not enough comparison data":arrow+" "+Math.abs(delta).toFixed(1)+"% vs previous 7 days";
+ meta.append(label,change);
+ const bars=document.createElement("div");bars.className="trend-bars";
+ const last=valid.slice(-14),min=last.length?Math.min(...last.map(x=>x.value)):0,max=last.length?Math.max(...last.map(x=>x.value)):1,range=max-min||1;
+ if(last.length)last.forEach(x=>{const bar=document.createElement("i");bar.style.height=(12+(x.value-min)/range*80)+"%";bar.title=new Date(x.date).toLocaleDateString()+": "+x.value.toFixed(digits)+unit;bars.append(bar);});
+ else bars.textContent="No dated readings";
+ const stats=document.createElement("div");stats.className="trend-stats";
+ [[ "7-day avg",a],["Previous 7-day",b],["30-day avg",m]].forEach(([name,value])=>{const s=document.createElement("div");s.className="trend-stat";const l=document.createElement("span");l.textContent=name;const v=document.createElement("strong");v.textContent=value===null?"—":value.toFixed(digits)+(unit?" "+unit:"");s.append(l,v);stats.append(s);});
+ const foot=document.createElement("p");foot.className="trend-foot";foot.textContent=recent.length<3?"Trend is provisional: fewer than 3 readings in the latest 7-day window.":prior.length<3?"A week-to-week direction will appear after more readings are available.":"Bars show the latest available readings; averages use available records in each date window.";
+ el.append(heading,meta,bars,stats,foot);return el;
+}
+function renderTrends(data){
+ const root=$("trend-grid");root.replaceChildren();
+ const r=data.trends?.recovery||[],s=data.trends?.sleep||[],c=data.trends?.cycles||[];
+ const sets=[
+  ["Recovery",r,"recovery","%",0,false],
+  ["HRV",r,"hrv","ms",1,false],
+  ["Resting heart rate",r,"rhr","bpm",0,true],
+  ["Sleep performance",s,"performance","%",0,false],
+  ["Sleep duration",s,"durationHours","hours",1,false],
+  ["Daily strain",c,"strain","",1,false]
+ ];
+ sets.forEach(x=>root.append(renderTrendCard(...x)));
+ $("trend-note").textContent="Trend calculations use the dated WHOOP records currently returned by your sync. They are descriptive comparisons, not medical thresholds; HRV and resting heart rate should be interpreted against your personal baseline.";
+}
+
 async function loadDashboard(){
  if(loading||!sb)return;
  loading=true;
@@ -106,6 +147,7 @@ async function loadDashboard(){
    metric("DAILY STRAIN",c.strain,"WHOOP strain","Daily load","neutral","Cardiovascular load across the day")
   );
   $("sync-time").textContent="Last sync: "+(data.syncedAt?new Date(data.syncedAt).toLocaleString():"not reported")+" · "+(data.counts?.recovery||0)+" recovery records · "+(data.counts?.sleep||0)+" sleep records";
+  renderTrends(data);
   const hrvValue=Number(r.hrv);
   $("hrv-reading-summary").textContent=Number.isFinite(hrvValue)?`Your latest recorded HRV is ${hrvValue.toFixed(1)} ms. This is the beat-to-beat timing variation WHOOP measured during sleep. By itself,  ${hrvValue.toFixed(1)} ms cannot be labelled good, bad, high or low for you: the useful question is whether it is above, near or below your own recent baseline.`:"No HRV reading was returned in the latest sync. When a value is available, Vitalia will explain it against your personal trend.";
   $("dashboard").classList.remove("hidden");
