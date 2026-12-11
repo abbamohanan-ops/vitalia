@@ -73,8 +73,7 @@ Deno.serve(async (req) => {
 
   const expected = Deno.env.get("WHOOP_SYNC_SECRET");
   const supplied = req.headers.get("x-vitalia-sync-secret");
-  if (!expected || !supplied || supplied.length !== expected.length ||
-      !crypto.subtle.timingSafeEqual) {
+  if (!expected || !supplied) {
     return json({ error: "Vitalia sync is not configured or access was denied." }, 401);
   }
   const enc = new TextEncoder();
