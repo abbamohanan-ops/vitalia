@@ -51,7 +51,7 @@ function metric(label,value,unit,indicator="Data recorded",tone="neutral",hint="
  const card=document.createElement("article");card.className="metric";
  const top=document.createElement("div");top.className="metric-top";
  const l=document.createElement("div");l.className="label";l.textContent=label;
- const pill=document.createElement("span");pill.className="pill "+tone;p illFix(pill,indicator);
+ const pill=document.createElement("span");pill.className="pill "+tone;pill.textContent=indicator;
  top.append(l,pill);
  const row=document.createElement("div");row.className="value-row";
  const v=document.createElement("div");v.className="value";v.textContent=value===null||value===undefined?"—":String(value);
@@ -61,7 +61,6 @@ function metric(label,value,unit,indicator="Data recorded",tone="neutral",hint="
  if(progress!==null&&Number.isFinite(Number(progress))){const meter=document.createElement("div");meter.className="meter "+tone;const fill=document.createElement("span");fill.style.width=Math.max(0,Math.min(100,Number(progress)))+"%";meter.append(fill);card.append(meter);}
  return card;
 }
-function p illFix(pill,label){pill.textContent=label;}
 async function loadDashboard(){
  if(loading||!sb)return;
  loading=true;
