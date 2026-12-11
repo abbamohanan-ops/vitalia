@@ -92,6 +92,8 @@ async function loadDashboard(){
    metric("DAILY STRAIN",c.strain,"WHOOP strain")
   );
   $("sync-time").textContent="Last sync: "+(data.syncedAt?new Date(data.syncedAt).toLocaleString():"not reported")+" · "+(data.counts?.recovery||0)+" recovery records · "+(data.counts?.sleep||0)+" sleep records";
+  const hrvValue=Number(r.hrv);
+  $("hrv-reading-summary").textContent=Number.isFinite(hrvValue)?`Your latest recorded HRV is ${hrvValue.toFixed(1)} ms. This is the beat-to-beat timing variation WHOOP measured during sleep. By itself,  ${hrvValue.toFixed(1)} ms cannot be labelled good, bad, high or low for you: the useful question is whether it is above, near or below your own recent baseline.`:"No HRV reading was returned in the latest sync. When a value is available, Vitalia will explain it against your personal trend.";
   $("dashboard").classList.remove("hidden");
   status("Your WHOOP dashboard is connected and up to date.","good");
  }catch(e){status(e.message||"Could not load your WHOOP dashboard.","bad");}
