@@ -1,0 +1,5 @@
+[functions.whoop-start]
+verify_jwt = false
+
+[functions.whoop-callback]
+verify_jwt = false
