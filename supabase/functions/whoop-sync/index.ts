@@ -129,13 +129,26 @@ Deno.serve(async (req) => {
     ];
     let saved = 0;
     for (const [type, records] of batches as [string, any[]][]) {
-      const rows = records.map((record) => ({
-        data_type: type,
-        record_id: String(record.id ?? record.user_id ?? "current"),
-        started_at: recordStart(record),
-        payload: record,
-        fetched_at: new Date().toISOString(),
-      }));
+      const rowsById = new Map<string, any>();
+      for (const record of records) {
+        const naturalId = record.id ?? record.cycle_id ?? record.sleep_id ?? record.workout_id;
+        let recordId: string;
+        if (naturalId !== undefined && naturalId !== null) {
+          recordId = String(naturalId);
+        } else {
+          const stableValue = JSON.stringify(record);
+          const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(type + ":" + stableValue));
+          recordId = Array.from(new Uint8Array(digest)).map((byte) => byte.toString(16).padStart(2, "0")).join("");
+        }
+        rowsById.set(recordId, {
+          data_type: type,
+          record_id: recordId,
+          started_at: recordStart(record),
+          payload: record,
+          fetched_at: new Date().toISOString(),
+        });
+      }
+      const rows = Array.from(rowsById.values());
       for (let i = 0; i < rows.length; i += 100) {
         const { error } = await supabase.from("whoop_data").upsert(rows.slice(i, i + 100), { onConflict: "data_type,record_id" });
         if (error) {
