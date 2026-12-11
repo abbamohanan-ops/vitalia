@@ -1,21 +1,58 @@
 const SUPABASE_URL="https://mopafghifqnnufstgagz.supabase.co";
 const $=id=>document.getElementById(id);
-let sb=null, loading=false;
-function message(text){$("status").textContent=text;}
+let sb=null, loading=false, authListener=null;
+function status(text,kind=""){const el=$("status");el.textContent=text;el.className="status"+(kind?" "+kind:"");}
 function init(){
  const key=$("key").value.trim()||localStorage.getItem("vitalia-publishable-key");
- if(!key)throw Error("Enter the Supabase publishable key.");
+ if(!key)throw Error("Please enter your Supabase publishable key.");
  localStorage.setItem("vitalia-publishable-key",key);
- if(sb)return;
+ if(sb)return sb;
  sb=window.supabase.createClient(SUPABASE_URL,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
- sb.auth.onAuthStateChange((event,session)=>{
+ authListener=sb.auth.onAuthStateChange((event,session)=>{
   if(session&&(event==="SIGNED_IN"||event==="INITIAL_SESSION"||event==="TOKEN_REFRESHED")){
-   message("Email verified. Signing you in and loading your WHOOP data…");
+   status("Verified and signed in. Loading your latest WHOOP readings…","good");
    setTimeout(()=>loadDashboard(),0);
   }else if(event==="INITIAL_SESSION"&&!session){
-   message("Enter your email and send a sign-in link. After confirming, this page will detect your session.");
+   status("Not signed in yet. Enter your email and request a secure link.");
   }
  });
+ return sb;
+}
+async function processEmailLink(){
+ const url=new URL(location.href), tokenHash=url.searchParams.get("token_hash"), type=url.searchParams.get("type"), code=url.searchParams.get("code");
+ const hashParams=new URLSearchParams(location.hash.slice(1));
+ const authError=url.searchParams.get("error_description")||hashParams.get("error_description");
+ if(authError){status("Email verification failed: "+authError.replace(/\+/g," "),"bad");return;}
+ if(tokenHash){
+  status("Confirming your email address securely…");
+  const validType=["email","signup","magiclink","recovery","invite","email_change"].includes(type)?type:"email";
+  const {data,error}=await sb.auth.verifyOtp({token_hash:tokenHash,type:validType});
+  if(error){status("We couldn't verify this link: "+error.message+". Request a new sign-in email and use the newest link.","bad");return;}
+  history.replaceState({},document.title,location.pathname);
+  status("Email verified successfully. You are signed in. Loading WHOOP data…","good");
+  if(data.session)await loadDashboard();
+  return;
+ }
+ if(code){
+  status("Completing secure sign-in…");
+  const {data,error}=await sb.auth.exchangeCodeForSession(code);
+  if(error){status("The sign-in link could not be completed: "+error.message+". Request a fresh link.","bad");return;}
+  history.replaceState({},document.title,location.pathname);
+  status("Email verified and sign-in complete. Loading WHOOP data…","good");
+  if(data.session)await loadDashboard();
+  return;
+ }
+ const {data:{session},error}=await sb.auth.getSession();
+ if(error)throw error;
+ if(session)await loadDashboard();
+ else status("Connect your account using the email address authorised for Vitalia.");
+}
+function metric(label,value,unit){
+ const card=document.createElement("article");card.className="metric";
+ const l=document.createElement("div");l.className="label";l.textContent=label;
+ const v=document.createElement("div");v.className="value";v.textContent=value===null||value===undefined?"—":String(value);
+ const u=document.createElement("div");u.className="unit";u.textContent=unit||"";
+ card.append(l,v,u);return card;
 }
 async function loadDashboard(){
  if(loading||!sb)return;
@@ -23,28 +60,40 @@ async function loadDashboard(){
  try{
   const {data:{session},error:sessionError}=await sb.auth.getSession();
   if(sessionError)throw sessionError;
-  if(!session){message("Your email link was opened, but no active session was found. Please request a fresh sign-in link from this page.");return;}
-  message("Signed in. Loading your protected WHOOP summary…");
+  if(!session){$("dashboard").classList.add("hidden");status("You are not signed in. Request a fresh secure email link to continue.");return;}
+  status("Signed in. Loading your protected WHOOP summary…","good");
   const {data,error}=await sb.functions.invoke("whoop-dashboard");
   if(error)throw error;
   if(!data?.success)throw Error(data?.error||"Could not load WHOOP data.");
   const r=data.latest?.recovery||{},s=data.latest?.sleep||{},c=data.latest?.cycle||{};
-  $("metrics").innerHTML="<h2>Recovery: "+(r.recovery??"—")+"%</h2><h2>HRV: "+(r.hrv??"—")+" ms</h2><h2>Resting heart rate: "+(r.rhr??"—")+" bpm</h2><h2>Sleep performance: "+(s.performance??"—")+"%</h2><h2>Sleep duration: "+(s.durationHours??"—")+" hours</h2><h2>Strain: "+(c.strain??"—")+"</h2><p>Records: "+data.counts.recovery+" recovery · "+data.counts.sleep+" sleep · "+data.counts.cycles+" cycles</p>";
-  message("WHOOP dashboard updated. Last sync: "+(data.syncedAt||"not reported"));
- }catch(e){message(e.message||"Could not load your WHOOP dashboard.");}
+  const root=$("metrics");root.replaceChildren(
+   metric("RECOVERY",r.recovery,"%"),
+   metric("HEART RATE VARIABILITY",r.hrv,"ms"),
+   metric("RESTING HEART RATE",r.rhr,"bpm"),
+   metric("SLEEP PERFORMANCE",s.performance,"%"),
+   metric("SLEEP DURATION",s.durationHours,"hours"),
+   metric("DAILY STRAIN",c.strain,"WHOOP strain")
+  );
+  $("sync-time").textContent="Last sync: "+(data.syncedAt?new Date(data.syncedAt).toLocaleString():"not reported")+" · "+(data.counts?.recovery||0)+" recovery records · "+(data.counts?.sleep||0)+" sleep records";
+  $("dashboard").classList.remove("hidden");
+  status("Your WHOOP dashboard is connected and up to date.","good");
+ }catch(e){status(e.message||"Could not load your WHOOP dashboard.","bad");}
  finally{loading=false;}
 }
-$("send").onclick=async()=>{
+$("send").addEventListener("click",async()=>{
+ const button=$("send");
  try{
   init();
   const email=$("email").value.trim();
-  if(!email)throw Error("Enter your email address.");
-  message("Sending a secure sign-in email…");
+  if(!email)throw Error("Please enter your email address.");
+  button.disabled=true;status("Sending your secure sign-in email…");
   const {error}=await sb.auth.signInWithOtp({email,options:{emailRedirectTo:location.origin+location.pathname}});
   if(error)throw error;
-  message("Email sent. Open the confirmation link in this same browser. This page will automatically detect your sign-in.");
- }catch(e){message(e.message||"Could not send the sign-in email.");}
-};
-$("refresh").onclick=async()=>{try{init();await loadDashboard();}catch(e){message(e.message||"Refresh failed.");}};
+  status("Email sent. Open the newest message and select “Confirm email address”. You’ll return here and see a verification result.","good");
+ }catch(e){status(e.message||"Could not send the sign-in email.","bad");}
+ finally{button.disabled=false;}
+});
+$("refresh").addEventListener("click",async()=>{try{init();await loadDashboard();}catch(e){status(e.message||"Refresh failed.","bad");}});
 const savedKey=localStorage.getItem("vitalia-publishable-key");
-if(savedKey){$("key").value=savedKey;try{init();}catch(e){message(e.message);}}
+if(savedKey)$("key").value=savedKey;
+(async()=>{try{init();await processEmailLink();}catch(e){status(e.message||"Unable to initialise secure sign-in.","bad");}})();
