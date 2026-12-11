@@ -4,7 +4,7 @@ let sb=null, loading=false, authListener=null;
 function status(text,kind=""){const el=$("status");el.textContent=text;el.className="status"+(kind?" "+kind:"");}
 function init(){
  const key=$("key").value.trim()||localStorage.getItem("vitalia-publishable-key");
- if(!key)throw Error("Please enter your Supabase publishable key.");
+ if(!key)return null;
  localStorage.setItem("vitalia-publishable-key",key);
  if(sb)return sb;
  sb=window.supabase.createClient(SUPABASE_URL,key,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
@@ -93,7 +93,7 @@ $("send").addEventListener("click",async()=>{
  }catch(e){status(e.message||"Could not send the sign-in email.","bad");}
  finally{button.disabled=false;}
 });
-$("refresh").addEventListener("click",async()=>{try{init();await loadDashboard();}catch(e){status(e.message||"Refresh failed.","bad");}});
+$("refresh").addEventListener("click",async()=>{try{if(!init())throw Error("Enter your Supabase publishable key first.");await processEmailLink();}catch(e){status(e.message||"Refresh failed.","bad");}});
 const savedKey=localStorage.getItem("vitalia-publishable-key");
 if(savedKey)$("key").value=savedKey;
-(async()=>{try{init();await processEmailLink();}catch(e){status(e.message||"Unable to initialise secure sign-in.","bad");}})();
+(async()=>{try{if(!init()){status("Enter your Supabase publishable key, then select Refresh. Your email confirmation will be completed here.");return;}await processEmailLink();}catch(e){status(e.message||"Unable to initialise secure sign-in.","bad");}})();
