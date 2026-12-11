@@ -138,7 +138,10 @@ Deno.serve(async (req) => {
       }));
       for (let i = 0; i < rows.length; i += 100) {
         const { error } = await supabase.from("whoop_data").upsert(rows.slice(i, i + 100), { onConflict: "data_type,record_id" });
-        if (error) throw new Error("Could not save WHOOP " + type + " data.");
+        if (error) {
+          console.error("WHOOP database upsert failed", { data_type: type, code: error.code, message: error.message, details: error.details, hint: error.hint });
+          throw new Error("Could not save WHOOP " + type + " data (database error " + (error.code ?? "unknown") + "). Check whoop-sync logs.");
+        }
         saved += rows.slice(i, i + 100).length;
       }
     }
