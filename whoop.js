@@ -85,7 +85,9 @@ function renderTrendCard(title,items,key,unit,digits=1,invert=false){
  const recent=valid.filter(x=>x.date>=now-7*day),prior=valid.filter(x=>x.date>=now-14*day&&x.date<now-7*day),month=valid.filter(x=>x.date>=now-30*day);
  const a=average(recent),b=average(prior),m=average(month);
  const delta=a!==null&&b!==null&&b!==0?(a-b)/Math.abs(b)*100:null;
- const direction=delta===null?"na":Math.abs(delta)<3?"flat":((delta>0)!==invert?"up":"down");
+ const neutral=invert==="neutral";
+ const direction=delta===null?"na":Math.abs(delta)<3?"flat":((delta>0)!==(invert===true)?"up":"down");
+ const tone=neutral?"na":direction;
  const arrow=delta===null?"—":direction==="flat"?"→":delta>0?"↑":"↓";
  const heading=document.createElement("h3");heading.textContent=title;
  const meta=document.createElement("div");meta.className="trend-meta";
@@ -106,11 +108,11 @@ function renderTrends(data){
  const r=data.trends?.recovery||[],s=data.trends?.sleep||[],c=data.trends?.cycles||[];
  const sets=[
   ["Recovery",r,"recovery","%",0,false],
-  ["HRV",r,"hrv","ms",1,false],
+  ["HRV",r,"hrv","ms",1,"neutral"],
   ["Resting heart rate",r,"rhr","bpm",0,true],
   ["Sleep performance",s,"performance","%",0,false],
-  ["Sleep duration",s,"durationHours","hours",1,false],
-  ["Daily strain",c,"strain","",1,false]
+  ["Sleep duration",s,"durationHours","hours",1,"neutral"],
+  ["Daily strain",c,"strain","",1,"neutral"]
  ];
  sets.forEach(x=>root.append(renderTrendCard(...x)));
  $("trend-note").textContent="Trend calculations use the dated WHOOP records currently returned by your sync. They are descriptive comparisons, not medical thresholds; HRV and resting heart rate should be interpreted against your personal baseline.";
