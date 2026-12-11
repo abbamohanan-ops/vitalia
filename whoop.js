@@ -90,7 +90,7 @@ function renderTrendCard(title,items,key,unit,digits=1,invert=false){
  const heading=document.createElement("h3");heading.textContent=title;
  const meta=document.createElement("div");meta.className="trend-meta";
  const label=document.createElement("span");label.textContent=recent.length+" recent readings";
- const change=document.createElement("strong");change.className="trend-change "+direction;change.textContent=delta===null?"Not enough comparison data":arrow+" "+Math.abs(delta).toFixed(1)+"% vs previous 7 days";
+ const change=document.createElement("strong");change.className="trend-change "+tone;change.textContent=delta===null?"Not enough comparison data":arrow+" "+Math.abs(delta).toFixed(1)+"% "+(neutral?"change vs previous 7 days":"vs previous 7 days");
  meta.append(label,change);
  const bars=document.createElement("div");bars.className="trend-bars";
  const last=valid.slice(-14),min=last.length?Math.min(...last.map(x=>x.value)):0,max=last.length?Math.max(...last.map(x=>x.value)):1,range=max-min||1;
