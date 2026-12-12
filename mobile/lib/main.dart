@@ -369,7 +369,7 @@ class _TrendPainter extends CustomPainter {
     final minValue = values.reduce((a, b) => a < b ? a : b);
     final maxValue = values.reduce((a, b) => a > b ? a : b);
     final spread = maxValue - minValue;
-    final padding = spread == 0 ? (maxValue.abs() * 0.05).clamp(1.0, 10.0) : spread * 0.18;
+    final padding = spread == 0 ? (maxValue.abs() * 0.05).clamp(1.0, 10.0).toDouble() : spread * 0.18;
     final low = minValue - padding;
     final high = maxValue + padding;
     final points = <Offset>[];
