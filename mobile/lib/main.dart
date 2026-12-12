@@ -123,6 +123,8 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 8),
             Text('Your health,\none step at a time.', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.12)),
             const SizedBox(height: 22),
+            _HealthOverview(entries: entries),
+            const SizedBox(height: 18),
             Card(child: Padding(
               padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -174,6 +176,112 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     );
   }
+}
+
+class _HealthOverview extends StatelessWidget {
+  const _HealthOverview({required this.entries});
+  final List<Map<String, Object?>> entries;
+
+  Map<String, Object?>? _latest(String type) {
+    for (final entry in entries) {
+      if (entry['type'] == type) return entry;
+    }
+    return null;
+  }
+
+  Map<String, Object?>? _previous(String type, Map<String, Object?>? latest) {
+    if (latest == null) return null;
+    var foundLatest = false;
+    for (final entry in entries) {
+      if (entry['type'] != type) continue;
+      if (!foundLatest) {
+        foundLatest = true;
+      } else {
+        return entry;
+      }
+    }
+    return null;
+  }
+
+  String _date(Map<String, Object?>? entry) {
+    if (entry == null) return 'No reading yet';
+    final date = DateTime.parse(entry['recorded_at'] as String).toLocal();
+    return DateFormat('d MMM').format(date);
+  }
+
+  String _change(num? current, num? previous, String unit) {
+    if (current == null || previous == null) return 'No previous reading';
+    final delta = current - previous;
+    final sign = delta > 0 ? '+' : '';
+    return ' $sign${delta.toStringAsFixed(1)} $unit vs previous';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final glucose = _latest('glucose');
+    final glucosePrev = _previous('glucose', glucose);
+    final bp = _latest('blood_pressure');
+    final bpPrev = _previous('blood_pressure', bp);
+    final weight = _latest('weight');
+    final weightPrev = _previous('weight', weight);
+    final hasAny = glucose != null || bp != null || weight != null;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('YOUR LATEST READINGS', style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.bold, color: Color(0xFF648273))),
+          const SizedBox(height: 12),
+          if (!hasAny)
+            const Text('Your glucose, blood pressure and weight readings will appear here as you log them.', style: TextStyle(color: Colors.black54, height: 1.4))
+          else ...[
+            if (glucose != null)
+              _OverviewLine(
+                icon: Icons.bloodtype_outlined, label: 'Glucose',
+                value: '${glucose['glucose_mg_dl']} mg/dL',
+                detail: '${_date(glucose)} · ${_change(num.tryParse('${glucosePrev?['glucose_mg_dl'] ?? ''}'), num.tryParse('${glucose['glucose_mg_dl'] ?? ''}'), 'mg/dL')}',
+              ),
+            if (bp != null) ...[
+              if (glucose != null) const Divider(height: 20),
+              _OverviewLine(
+                icon: Icons.favorite_border, label: 'Blood pressure',
+                value: '${bp['systolic_mmhg']}/${bp['diastolic_mmhg']} mmHg',
+                detail: '${_date(bp)}${bpPrev == null ? '' : ' · previous ${bpPrev['systolic_mmhg']}/${bpPrev['diastolic_mmhg']}'}',
+              ),
+            ],
+            if (weight != null) ...[
+              if (glucose != null || bp != null) const Divider(height: 20),
+              _OverviewLine(
+                icon: Icons.monitor_weight_outlined, label: 'Weight',
+                value: '${weight['weight_kg']} kg',
+                detail: '${_date(weight)} · ${_change(num.tryParse('${weight['weight_kg'] ?? ''}'), num.tryParse('${weightPrev?['weight_kg'] ?? ''}'), 'kg')}',
+              ),
+            ],
+          ],
+          const SizedBox(height: 8),
+          const Text('Comparisons are against your previous logged reading, not a medical assessment.', style: TextStyle(fontSize: 11, color: Colors.black45)),
+        ]),
+      ),
+    );
+  }
+}
+
+class _OverviewLine extends StatelessWidget {
+  const _OverviewLine({required this.icon, required this.label, required this.value, required this.detail});
+  final IconData icon;
+  final String label;
+  final String value;
+  final String detail;
+  @override
+  Widget build(BuildContext context) => Row(children: [
+    CircleAvatar(radius: 18, backgroundColor: const Color(0xFFEEF2EC), child: Icon(icon, size: 19, color: const Color(0xFF547665))),
+    const SizedBox(width: 10),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54)),
+      Text(detail, style: const TextStyle(fontSize: 11, color: Colors.black45), maxLines: 2, overflow: TextOverflow.ellipsis),
+    ])),
+    const SizedBox(width: 8),
+    Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+  ]);
 }
 
 class _QuickAction extends StatelessWidget {
