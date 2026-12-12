@@ -100,14 +100,14 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('vitalia', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1)),
         actions: [
           IconButton(onPressed: refresh, icon: const Icon(Icons.sync), tooltip: 'Refresh local records'),
-          if (cloudEnabled) IconButton(
+          if (widget.cloudEnabled) IconButton(
             onPressed: syncing ? null : syncNow,
             icon: syncing
                 ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.cloud_upload_outlined),
             tooltip: 'Sync health records',
           ),
-          if (cloudEnabled) IconButton(
+          if (widget.cloudEnabled) IconButton(
             onPressed: () => Supabase.instance.client.auth.signOut(),
             icon: const Icon(Icons.logout),
             tooltip: 'Sign out',
@@ -158,7 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ...entries.map((entry) => _EntryTile(entry: entry)),
             const SizedBox(height: 16),
             Text(
-              cloudEnabled
+              widget.cloudEnabled
                   ? 'Signed in. Use the cloud button to securely back up saved health entries.'
                   : 'Local-only mode: add --dart-define=SUPABASE_URL=... and --dart-define=SUPABASE_ANON_KEY=... to enable private sign-in and cloud features.',
               style: const TextStyle(color: Colors.black54, fontSize: 12, height: 1.5),
