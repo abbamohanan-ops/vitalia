@@ -92,6 +92,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   Expanded(child: _QuickAction(icon: Icons.favorite_border, title: 'Add blood pressure', onTap: () => addEntry('blood_pressure'))),
                 ]),
               ]),
+              const SizedBox(height: 10),
+              SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => addEntry('weight'), icon: const Icon(Icons.monitor_weight_outlined), label: const Text('Add weight'))),
             )),
             const SizedBox(height: 18),
             Row(children: [
@@ -146,7 +148,7 @@ class _EntryTile extends StatelessWidget {
       ? '${entry['glucose_mg_dl']} mg/dL'
       : '${entry['systolic_mmhg']}/${entry['diastolic_mmhg']} mmHg · ${entry['pulse_bpm'] ?? '—'} bpm';
     return Card(child: ListTile(
-      leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : Icons.favorite_border, color: const Color(0xFF547665))),
+      leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : Icons.monitor_weight_outlined, color: const Color(0xFF547665))),
       title: Text(title), subtitle: Text(DateFormat('d MMM, h:mm a').format(time)),
       trailing: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
     ));
@@ -166,6 +168,7 @@ class _EntrySheetState extends State<EntrySheet> {
   final systolic = TextEditingController();
   final diastolic = TextEditingController();
   final pulse = TextEditingController();
+  final weight = TextEditingController();
   final notes = TextEditingController();
   String meal = 'Lunch';
   String timing = 'After meal';
@@ -173,10 +176,11 @@ class _EntrySheetState extends State<EntrySheet> {
   bool saving = false;
 
   bool get isGlucose => widget.type == 'glucose';
+  bool get isWeight => widget.type == 'weight';
 
   @override
   void dispose() {
-    glucose.dispose(); systolic.dispose(); diastolic.dispose(); pulse.dispose(); notes.dispose();
+    glucose.dispose(); systolic.dispose(); diastolic.dispose(); pulse.dispose(); weight.dispose(); notes.dispose();
     super.dispose();
   }
 
@@ -198,6 +202,8 @@ class _EntrySheetState extends State<EntrySheet> {
         minutesAfterMeal: timing == 'After meal' ? int.parse(interval) : null,
         notes: notes.text.trim(), recordedAt: capturedAt,
       );
+    } else if (isWeight) {
+      await HealthStore.instance.addWeight(value: double.parse(weight.text), notes: notes.text.trim(), recordedAt: capturedAt);
     } else {
       await HealthStore.instance.addBloodPressure(
         systolic: int.parse(systolic.text), diastolic: int.parse(diastolic.text),
@@ -218,11 +224,13 @@ class _EntrySheetState extends State<EntrySheet> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(8)))),
           const SizedBox(height: 18),
-          Text(isGlucose ? 'Add glucose reading' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
+          Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
           Text('Recorded automatically: ${DateFormat('d MMM yyyy, h:mm a').format(DateTime.now())}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           const SizedBox(height: 18),
-          if (isGlucose) ...[
+          if (isWeight) ...[
+            _field('Weight (kg)', weight, validator: positiveNumber, decimal: true),
+          ] else if (isGlucose) ...[
             _field('Glucose (mg/dL)', glucose, validator: positiveNumber, decimal: true),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(value: timing, decoration: const InputDecoration(labelText: 'Measurement timing'), items: ['Fasting','Before meal','After meal','Random'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => timing = v!)),
