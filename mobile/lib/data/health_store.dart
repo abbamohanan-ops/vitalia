@@ -14,7 +14,7 @@ class HealthStore {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'vitalia_health.db'),
-      version: 4,
+      version: 5,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE health_entries (
@@ -34,6 +34,11 @@ class HealthStore {
             diastolic_mmhg INTEGER,
             pulse_bpm INTEGER,
             notes TEXT,
+            lab_test_name TEXT,
+            lab_value TEXT,
+            lab_unit TEXT,
+            lab_reference_range TEXT,
+            lab_status TEXT,
             source TEXT NOT NULL DEFAULT 'manual',
             sync_status TEXT NOT NULL DEFAULT 'pending',
             sync_error TEXT,
@@ -71,6 +76,13 @@ class HealthStore {
         if (oldVersion < 4) {
           await db.execute('ALTER TABLE health_entries ADD COLUMN detail TEXT');
           await db.execute('ALTER TABLE health_entries ADD COLUMN duration_minutes INTEGER');
+        }
+        if (oldVersion < 5) {
+          await db.execute('ALTER TABLE health_entries ADD COLUMN lab_test_name TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN lab_value TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN lab_unit TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN lab_reference_range TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN lab_status TEXT');
         }
       },
     );
@@ -112,6 +124,22 @@ class HealthStore {
 
   Future<void> addExercise({required String detail, required int durationMinutes, required String notes, required DateTime recordedAt}) async {
     await _insert({'type': 'exercise', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'duration_minutes': durationMinutes, 'notes': notes});
+  }
+
+  Future<void> addNote({required String detail, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'note', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'notes': notes});
+  }
+
+  Future<void> addLabResult({
+    required String testName, required String value, required String unit,
+    required String referenceRange, required String status, required String notes,
+    required DateTime recordedAt,
+  }) async {
+    await _insert({
+      'type': 'lab_result', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt),
+      'lab_test_name': testName, 'lab_value': value, 'lab_unit': unit,
+      'lab_reference_range': referenceRange, 'lab_status': status, 'notes': notes,
+    });
   }
 
   Future<void> _insert(Map<String, Object?> values) async {
