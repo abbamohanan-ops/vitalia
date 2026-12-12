@@ -91,9 +91,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(width: 10),
                   Expanded(child: _QuickAction(icon: Icons.favorite_border, title: 'Add blood pressure', onTap: () => addEntry('blood_pressure'))),
                 ]),
+                const SizedBox(height: 10),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => addEntry('weight'), icon: const Icon(Icons.monitor_weight_outlined), label: const Text('Add weight'))),
               ]),
-              const SizedBox(height: 10),
-              SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => addEntry('weight'), icon: const Icon(Icons.monitor_weight_outlined), label: const Text('Add weight'))),
             )),
             const SizedBox(height: 18),
             Row(children: [
@@ -143,10 +143,12 @@ class _EntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = entry['type'] as String;
     final time = DateTime.parse(entry['recorded_at'] as String).toLocal();
-    final title = type == 'glucose' ? 'Blood glucose' : 'Blood pressure';
+    final title = type == 'glucose' ? 'Blood glucose' : type == 'blood_pressure' ? 'Blood pressure' : 'Weight';
     final value = type == 'glucose'
       ? '${entry['glucose_mg_dl']} mg/dL'
-      : '${entry['systolic_mmhg']}/${entry['diastolic_mmhg']} mmHg · ${entry['pulse_bpm'] ?? '—'} bpm';
+      : type == 'blood_pressure'
+        ? '${entry['systolic_mmhg']}/${entry['diastolic_mmhg']} mmHg · ${entry['pulse_bpm'] ?? '—'} bpm'
+        : '${entry['weight_kg']} kg';
     return Card(child: ListTile(
       leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : Icons.monitor_weight_outlined, color: const Color(0xFF547665))),
       title: Text(title), subtitle: Text(DateFormat('d MMM, h:mm a').format(time)),
