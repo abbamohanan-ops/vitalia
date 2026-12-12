@@ -105,6 +105,10 @@ class HealthStore {
     await _insert({'type': 'meal', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'notes': notes});
   }
 
+  Future<void> addSymptom({required String detail, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'symptom', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'notes': notes});
+  }
+
   Future<void> addExercise({required String detail, required int durationMinutes, required String notes, required DateTime recordedAt}) async {
     await _insert({'type': 'exercise', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'duration_minutes': durationMinutes, 'notes': notes});
   }
