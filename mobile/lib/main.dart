@@ -238,7 +238,7 @@ class _HealthOverview extends StatelessWidget {
               _OverviewLine(
                 icon: Icons.bloodtype_outlined, label: 'Glucose',
                 value: '${glucose['glucose_mg_dl']} mg/dL',
-                detail: '${_date(glucose)} · ${_change(num.tryParse('${glucosePrev?['glucose_mg_dl'] ?? ''}'), num.tryParse('${glucose['glucose_mg_dl'] ?? ''}'), 'mg/dL')}',
+                detail: '${_date(glucose)} · ${_change(num.tryParse('${glucose['glucose_mg_dl'] ?? ''}'), num.tryParse('${glucosePrev?['glucose_mg_dl'] ?? ''}'), 'mg/dL')}',
               ),
             if (bp != null) ...[
               if (glucose != null) const Divider(height: 20),
