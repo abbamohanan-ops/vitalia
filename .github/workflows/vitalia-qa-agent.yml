@@ -47,7 +47,13 @@ jobs:
 
       - name: Build Android debug APK
         working-directory: mobile
-        run: flutter build apk --debug
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: >-
+          flutter build apk --debug
+          --dart-define=SUPABASE_URL=${SUPABASE_URL}
+          --dart-define=SUPABASE_ANON_KEY=${SUPABASE_ANON_KEY}
       - name: Upload debug APK for QA
         if: success()
         uses: actions/upload-artifact@v4
