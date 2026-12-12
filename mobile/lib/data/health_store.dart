@@ -1,9 +1,11 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 class HealthStore {
   HealthStore._();
   static final HealthStore instance = HealthStore._();
+  static const _uuid = Uuid();
   Database? _db;
 
   Future<void> open() async {
@@ -11,11 +13,13 @@ class HealthStore {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'vitalia_health.db'),
-      version: 1,
+      version: 2,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE health_entries (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
+            client_record_id TEXT NOT NULL UNIQUE,
+            profile_id TEXT,
             type TEXT NOT NULL,
             recorded_at TEXT NOT NULL,
             glucose_mg_dl REAL,
@@ -27,11 +31,36 @@ class HealthStore {
             pulse_bpm INTEGER,
             notes TEXT,
             source TEXT NOT NULL DEFAULT 'manual',
-            sync_status TEXT NOT NULL DEFAULT 'pending'
+            sync_status TEXT NOT NULL DEFAULT 'pending',
+            sync_error TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
           )
         ''');
         await db.execute('CREATE INDEX idx_health_entries_recorded_at ON health_entries(recorded_at DESC)');
         await db.execute('CREATE INDEX idx_health_entries_sync_status ON health_entries(sync_status)');
+        await db.execute('CREATE INDEX idx_health_entries_profile ON health_entries(profile_id, recorded_at DESC)');
+      },
+      onUpgrade: (db, oldVersion, newVersion) async {
+        if (oldVersion < 2) {
+          await db.execute('ALTER TABLE health_entries ADD COLUMN client_record_id TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN profile_id TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN sync_error TEXT');
+          await db.execute("ALTER TABLE health_entries ADD COLUMN created_at TEXT NOT NULL DEFAULT ''");
+          await db.execute("ALTER TABLE health_entries ADD COLUMN updated_at TEXT NOT NULL DEFAULT ''");
+          final oldRows = await db.query('health_entries', columns: ['id']);
+          for (final row in oldRows) {
+            final id = row['id'] as int;
+            final now = DateTime.now().toUtc().toIso8601String();
+            await db.update('health_entries', {
+              'client_record_id': _uuid.v4(),
+              'created_at': now,
+              'updated_at': now,
+            }, where: 'id = ?', whereArgs: [id]);
+          }
+          await db.execute('CREATE UNIQUE INDEX idx_health_entries_client_id ON health_entries(client_record_id)');
+          await db.execute('CREATE INDEX idx_health_entries_profile ON health_entries(profile_id, recorded_at DESC)');
+        }
       },
     );
   }
@@ -40,11 +69,10 @@ class HealthStore {
     required double value, required String timing, required String meal,
     int? minutesAfterMeal, required String notes, required DateTime recordedAt,
   }) async {
-    await _db!.insert('health_entries', {
-      'type': 'glucose', 'recorded_at': recordedAt.toIso8601String(),
+    await _insert({
+      'type': 'glucose', 'recorded_at': recordedAt.toUtc().toIso8601String(),
       'glucose_mg_dl': value, 'timing': timing, 'meal': meal,
       'minutes_after_meal': minutesAfterMeal, 'notes': notes,
-      'source': 'manual', 'sync_status': 'pending',
     });
   }
 
@@ -52,14 +80,44 @@ class HealthStore {
     required int systolic, required int diastolic, int? pulse,
     required String notes, required DateTime recordedAt,
   }) async {
-    await _db!.insert('health_entries', {
-      'type': 'blood_pressure', 'recorded_at': recordedAt.toIso8601String(),
+    await _insert({
+      'type': 'blood_pressure', 'recorded_at': recordedAt.toUtc().toIso8601String(),
       'systolic_mmhg': systolic, 'diastolic_mmhg': diastolic,
       'pulse_bpm': pulse, 'notes': notes,
-      'source': 'manual', 'sync_status': 'pending',
+    });
+  }
+
+  Future<void> _insert(Map<String, Object?> values) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _db!.insert('health_entries', {
+      ...values,
+      'client_record_id': _uuid.v4(),
+      'profile_id': null,
+      'source': 'manual',
+      'sync_status': 'pending',
+      'sync_error': null,
+      'created_at': now,
+      'updated_at': now,
     });
   }
 
   Future<List<Map<String, Object?>>> latestEntries({int limit = 30}) async =>
       _db!.query('health_entries', orderBy: 'recorded_at DESC', limit: limit);
+
+  Future<List<Map<String, Object?>>> pendingEntries({int limit = 100}) async =>
+      _db!.query('health_entries', where: "sync_status = 'pending'", orderBy: 'created_at ASC', limit: limit);
+
+  Future<void> markSynced(String clientRecordId, String profileId) async {
+    await _db!.update('health_entries', {
+      'profile_id': profileId, 'sync_status': 'synced',
+      'sync_error': null, 'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, where: 'client_record_id = ?', whereArgs: [clientRecordId]);
+  }
+
+  Future<void> markSyncError(String clientRecordId, String message) async {
+    await _db!.update('health_entries', {
+      'sync_status': 'error', 'sync_error': message,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    }, where: 'client_record_id = ?', whereArgs: [clientRecordId]);
+  }
 }
