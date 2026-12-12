@@ -53,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, Object?>> entries = [];
   bool loading = true;
   bool syncing = false;
+  String historyFilter = 'all';
 
   @override
   void initState() {
@@ -95,6 +96,9 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final today = DateFormat('EEEE, d MMMM').format(DateTime.now());
+    final visibleEntries = historyFilter == 'all'
+        ? entries
+        : entries.where((entry) => entry['type'] == historyFilter).toList();
     return Scaffold(
       appBar: AppBar(
         title: const Text('vitalia', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1)),
@@ -161,11 +165,27 @@ class _HomeScreenState extends State<HomeScreen> {
               const Spacer(),
               TextButton(onPressed: refresh, child: const Text('Refresh')),
             ]),
+            SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'all', label: Text('All')),
+                ButtonSegment(value: 'glucose', label: Text('Glucose')),
+                ButtonSegment(value: 'blood_pressure', label: Text('BP')),
+                ButtonSegment(value: 'weight', label: Text('Weight')),
+              ],
+              selected: {historyFilter},
+              onSelectionChanged: (selection) => setState(() => historyFilter = selection.first),
+              showSelectedIcon: false,
+            ),
+            const SizedBox(height: 10),
             if (loading) const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
-            else if (entries.isEmpty)
-              const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Your health entries will appear here. Add a reading, meal, or activity to begin.')))
+            else if (visibleEntries.isEmpty)
+              Card(child: Padding(padding: const EdgeInsets.all(20), child: Text(
+                entries.isEmpty
+                    ? 'Your health entries will appear here. Add a reading, meal, or activity to begin.'
+                    : 'No ${historyFilter == 'blood_pressure' ? 'blood pressure' : historyFilter} entries yet.',
+              )))
             else
-              ...entries.map((entry) => _EntryTile(entry: entry)),
+              ...visibleEntries.map((entry) => _EntryTile(entry: entry)),
             const SizedBox(height: 16),
             Text(
               widget.cloudEnabled
