@@ -24,6 +24,23 @@ flutter run
 
 If `flutter create` reports existing project files, retain this `pubspec.yaml` and `lib/` source. Review generated Android configuration before building.
 
+## Supabase health schema
+
+The first private health schema migration is at
+`supabase/migrations/202612130001_vitalia_health_foundation.sql`.
+
+Apply it to the existing Supabase project using the Supabase Dashboard SQL Editor
+(or the Supabase CLI after linking the correct project). It creates:
+
+- `health_profiles`: one owner-controlled profile per Supabase user.
+- `health_profile_access`: email invitations for separate, explicitly authorised family accounts.
+- `health_records`: timestamped, typed health records with JSON payloads and stable client-generated IDs for idempotent sync.
+- Row Level Security policies and an invitation-acceptance function.
+
+The migration is committed to the repository but has **not** been executed against the live Supabase project. Verify the project and review the SQL before applying it. Do not paste service-role keys into the app or repository.
+
+The local SQLite schema now assigns a stable UUID to each measurement and tracks pending/synced/error states. Existing version-1 local databases are upgraded in place. Cloud sync is not implemented yet; records remain local until authenticated sync is added.
+
 ## Next engineering stages
 
 1. Add Supabase authentication and a per-user health profile.
