@@ -16,7 +16,13 @@ Private Android-first Flutter application for Abba's personal health records.
 
 ## Run locally
 
-Install Flutter and Android Studio, then from this directory:
+Install Flutter and Android Studio, then from this directory. To enable Supabase authentication, use the project URL and the public anon/publishable key as build-time values (never the service-role key):
+
+```sh
+flutter run --dart-define=SUPABASE_URL=https://YOUR_PROJECT.supabase.co --dart-define=SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_KEY
+```
+
+Without these values the app stays in local-only mode. The app does not contain credentials in source code.
 
 ```sh
 flutter pub get
@@ -39,13 +45,13 @@ Apply it to the existing Supabase project using the Supabase Dashboard SQL Edito
 - `health_records`: timestamped, typed health records with JSON payloads and stable client-generated IDs for idempotent sync.
 - Row Level Security policies and an invitation-acceptance function.
 
-The migration is committed to the repository but has **not** been executed against the live Supabase project. Verify the project and review the SQL before applying it. Do not paste service-role keys into the app or repository.
+The migration is committed to the repository but has **not** been executed against the live Supabase project. Verify the project and review the SQL before applying it. Do not paste service-role keys into the app or repository. The mobile app now has an email/password sign-in and sign-up screen and creates the signed-in owner's `health_profiles` row after authentication. This profile step requires the migration to have been applied first. Email confirmation settings are controlled in Supabase Auth.
 
-The local SQLite schema now assigns a stable UUID to each measurement and tracks pending/synced/error states. Existing version-1 local databases are upgraded in place. Cloud sync is not implemented yet; records remain local until authenticated sync is added.
+The local SQLite schema now assigns a stable UUID to each measurement and tracks pending/synced/error states. Existing version-1 local databases are upgraded in place. Cloud sync is not implemented yet; records remain local until authenticated sync is added. The current local SQLite database is not encrypted yet.
 
 ## Next engineering stages
 
-1. Add Supabase authentication and a per-user health profile.
+1. Complete and test Supabase authentication and a per-user health profile (starter implementation is committed).
 2. Add encrypted local storage and a conflict-safe offline sync queue.
 3. Add row-level security and explicit Abba-approved family access.
 4. Expand health records with notes and lab results (weight, meals, activity, and symptom logging are now in the starter).
