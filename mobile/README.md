@@ -10,6 +10,9 @@ Private Android-first Flutter application for Abba's personal health records.
 - Glucose captures measurement context (fasting/before/after/random, meal, and minutes after meal).
 - Blood pressure captures systolic, diastolic, optional pulse, and notes.
 - Weight, meal descriptions, activity type/duration, symptom descriptions, general health notes, and lab results can be logged with optional notes. Lab entries include test name, result, unit, reference range, and status.
+- Home dashboard shows the latest glucose, blood pressure and weight readings with comparisons against the previous logged reading.
+- Trend charts support glucose, weight, and paired systolic/diastolic blood-pressure lines over 7, 30, or 90 days.
+- Recent health history can be filtered by all records, glucose, blood pressure, or weight.
 - Local schema version 5 upgrades earlier app databases in place.
 - SQLite local storage: readings are saved on-device and remain available offline.
 - Each entry has a stable client UUID and is marked `pending` until the cloud confirms it.
@@ -55,10 +58,14 @@ The local SQLite schema now assigns a stable UUID to each measurement and tracks
 1. Complete and test Supabase authentication and a per-user health profile (starter implementation is committed).
 2. Complete cloud backup and offline synchronisation: manual idempotent upload is implemented; background retry, encryption and conflict handling remain.
 3. Add row-level security and explicit Abba-approved family access.
-4. Add richer longitudinal views, edit/delete flows, and validation for lab units and reference ranges (notes and lab-result capture are now in the starter).
+4. Add edit/delete flows, export, and validation for lab units and reference ranges (trend views and history filters are now in the starter).
 5. Integrate WHOOP and Android Health Connect.
 6. Add local scheduled notifications and user-controlled routines.
 7. Add a permission-scoped Vitalia AI service and a separate authenticated MCP server for ChatGPT.
+
+## Build and QA status
+
+The Flutter analysis and automated tests have passed in GitHub Actions for commit `ccd4e52f`. The Android debug APK build is run by the separate Vitalia QA agent workflow; check the repository Actions tab for the latest build and downloadable artifact. The trend and history-filter changes after that commit are awaiting their own CI run.
 
 ## Continuous checks
 
