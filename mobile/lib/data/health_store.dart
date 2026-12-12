@@ -13,7 +13,7 @@ class HealthStore {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'vitalia_health.db'),
-      version: 2,
+      version: 3,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE health_entries (
@@ -23,6 +23,7 @@ class HealthStore {
             type TEXT NOT NULL,
             recorded_at TEXT NOT NULL,
             glucose_mg_dl REAL,
+            weight_kg REAL,
             timing TEXT,
             meal TEXT,
             minutes_after_meal INTEGER,
@@ -61,6 +62,9 @@ class HealthStore {
           await db.execute('CREATE UNIQUE INDEX idx_health_entries_client_id ON health_entries(client_record_id)');
           await db.execute('CREATE INDEX idx_health_entries_profile ON health_entries(profile_id, recorded_at DESC)');
         }
+        if (oldVersion < 3) {
+          await db.execute('ALTER TABLE health_entries ADD COLUMN weight_kg REAL');
+        }
       },
     );
   }
@@ -85,6 +89,10 @@ class HealthStore {
       'systolic_mmhg': systolic, 'diastolic_mmhg': diastolic,
       'pulse_bpm': pulse, 'notes': notes,
     });
+  }
+
+  Future<void> addWeight({required double value, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'weight', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'weight_kg': value, 'notes': notes});
   }
 
   Future<void> _insert(Map<String, Object?> values) async {
