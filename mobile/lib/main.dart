@@ -369,8 +369,9 @@ class _TrendPainter extends CustomPainter {
       final y = chart.top + chart.height * i / 3;
       canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), gridPaint);
     }
-    final minValue = values.reduce((a, b) => a < b ? a : b);
-    final maxValue = values.reduce((a, b) => a > b ? a : b);
+    final allValues = [...values, ...?secondValues];
+    final minValue = allValues.reduce((a, b) => a < b ? a : b);
+    final maxValue = allValues.reduce((a, b) => a > b ? a : b);
     final spread = maxValue - minValue;
     final padding = spread == 0 ? (maxValue.abs() * 0.05).clamp(1.0, 10.0).toDouble() : spread * 0.18;
     final low = minValue - padding;
