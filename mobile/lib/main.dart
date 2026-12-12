@@ -221,6 +221,7 @@ class _EntryTile extends StatelessWidget {
         ? '${entry['systolic_mmhg']}/${entry['diastolic_mmhg']} mmHg · ${entry['pulse_bpm'] ?? '—'} bpm'
         : type == 'weight' ? '${entry['weight_kg']} kg'
       : type == 'exercise' ? '${entry['duration_minutes'] ?? '—'} min'
+      : type == 'lab_result' ? '${entry['lab_test_name'] ?? 'Lab'}: ${entry['lab_value'] ?? '—'} ${entry['lab_unit'] ?? ''}'
       : (entry['detail'] as String? ?? 'Entry');
     return Card(child: ListTile(
       leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : type == 'weight' ? Icons.monitor_weight_outlined : type == 'meal' ? Icons.restaurant_outlined : type == 'symptom' || type == 'note' ? Icons.note_alt_outlined : type == 'lab_result' ? Icons.biotech_outlined : Icons.directions_walk_outlined, color: const Color(0xFF547665))),
