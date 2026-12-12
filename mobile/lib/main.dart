@@ -143,14 +143,23 @@ class _EntryTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final type = entry['type'] as String;
     final time = DateTime.parse(entry['recorded_at'] as String).toLocal();
-    final title = type == 'glucose' ? 'Blood glucose' : type == 'blood_pressure' ? 'Blood pressure' : 'Weight';
+    final title = switch (type) {
+      'glucose' => 'Blood glucose',
+      'blood_pressure' => 'Blood pressure',
+      'weight' => 'Weight',
+      'meal' => 'Meal',
+      'exercise' => 'Activity',
+      _ => 'Health record',
+    };
     final value = type == 'glucose'
       ? '${entry['glucose_mg_dl']} mg/dL'
       : type == 'blood_pressure'
         ? '${entry['systolic_mmhg']}/${entry['diastolic_mmhg']} mmHg · ${entry['pulse_bpm'] ?? '—'} bpm'
-        : '${entry['weight_kg']} kg';
+        : type == 'weight' ? '${entry['weight_kg']} kg'
+      : type == 'exercise' ? '${entry['duration_minutes'] ?? '—'} min'
+      : (entry['detail'] as String? ?? 'Entry');
     return Card(child: ListTile(
-      leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : Icons.monitor_weight_outlined, color: const Color(0xFF547665))),
+      leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : type == 'weight' ? Icons.monitor_weight_outlined : type == 'meal' ? Icons.restaurant_outlined : Icons.directions_walk_outlined, color: const Color(0xFF547665))),
       title: Text(title), subtitle: Text(DateFormat('d MMM, h:mm a').format(time)),
       trailing: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
     ));
@@ -172,6 +181,8 @@ class _EntrySheetState extends State<EntrySheet> {
   final pulse = TextEditingController();
   final weight = TextEditingController();
   final notes = TextEditingController();
+  final detail = TextEditingController();
+  final duration = TextEditingController();
   String meal = 'Lunch';
   String timing = 'After meal';
   String interval = '120';
@@ -179,10 +190,12 @@ class _EntrySheetState extends State<EntrySheet> {
 
   bool get isGlucose => widget.type == 'glucose';
   bool get isWeight => widget.type == 'weight';
+  bool get isMeal => widget.type == 'meal';
+  bool get isExercise => widget.type == 'exercise';
 
   @override
   void dispose() {
-    glucose.dispose(); systolic.dispose(); diastolic.dispose(); pulse.dispose(); weight.dispose(); notes.dispose();
+    glucose.dispose(); systolic.dispose(); diastolic.dispose(); pulse.dispose(); weight.dispose(); notes.dispose(); detail.dispose(); duration.dispose();
     super.dispose();
   }
 
@@ -206,6 +219,10 @@ class _EntrySheetState extends State<EntrySheet> {
       );
     } else if (isWeight) {
       await HealthStore.instance.addWeight(value: double.parse(weight.text), notes: notes.text.trim(), recordedAt: capturedAt);
+    } else if (isMeal) {
+      await HealthStore.instance.addMeal(detail: detail.text.trim(), notes: notes.text.trim(), recordedAt: capturedAt);
+    } else if (isExercise) {
+      await HealthStore.instance.addExercise(detail: detail.text.trim(), durationMinutes: int.parse(duration.text), notes: notes.text.trim(), recordedAt: capturedAt);
     } else {
       await HealthStore.instance.addBloodPressure(
         systolic: int.parse(systolic.text), diastolic: int.parse(diastolic.text),
@@ -226,11 +243,17 @@ class _EntrySheetState extends State<EntrySheet> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(8)))),
           const SizedBox(height: 18),
-          Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
+          Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : isMeal ? 'Log a meal' : isExercise ? 'Log activity' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
           Text('Recorded automatically: ${DateFormat('d MMM yyyy, h:mm a').format(DateTime.now())}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           const SizedBox(height: 18),
-          if (isWeight) ...[
+          if (isMeal) ...[
+            _field('What did you eat?', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please describe the meal' : null),
+          ] else if (isExercise) ...[
+            _field('Activity (e.g. walking, cycling)', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter an activity' : null),
+            const SizedBox(height: 12),
+            _field('Duration (minutes)', duration, validator: positiveNumber),
+          ] else if (isWeight) ...[
             _field('Weight (kg)', weight, validator: positiveNumber, decimal: true),
           ] else if (isGlucose) ...[
             _field('Glucose (mg/dL)', glucose, validator: positiveNumber, decimal: true),
@@ -254,7 +277,7 @@ class _EntrySheetState extends State<EntrySheet> {
           const SizedBox(height: 12),
           TextFormField(controller: notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes (optional)')),
           const SizedBox(height: 18),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving…' : 'Save reading'))),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving…' : (isMeal || isExercise) ? 'Save entry' : 'Save reading'))),
         ]),
       )),
     );
