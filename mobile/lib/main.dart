@@ -211,6 +211,14 @@ class _HealthOverview extends StatelessWidget {
     return DateFormat('d MMM').format(date);
   }
 
+  String _signedDelta(Object? current, Object? previous) {
+    final now = num.tryParse('${current ?? ''}');
+    final before = num.tryParse('${previous ?? ''}');
+    if (now == null || before == null) return '—';
+    final delta = now - before;
+    return '${delta > 0 ? '+' : ''}${delta.toStringAsFixed(0)}';
+  }
+
   String _change(num? current, num? previous, String unit) {
     if (current == null || previous == null) return 'No previous reading';
     final delta = current - previous;
@@ -247,7 +255,7 @@ class _HealthOverview extends StatelessWidget {
               _OverviewLine(
                 icon: Icons.favorite_border, label: 'Blood pressure',
                 value: '${bp['systolic_mmhg']}/${bp['diastolic_mmhg']} mmHg',
-                detail: '${_date(bp)}${bpPrev == null ? '' : ' · previous ${bpPrev['systolic_mmhg']}/${bpPrev['diastolic_mmhg']}'}',
+                detail: '${_date(bp)}${bpPrev == null ? '' : ' · systolic ${_signedDelta(bp['systolic_mmhg'], bpPrev['systolic_mmhg'])} · diastolic ${_signedDelta(bp['diastolic_mmhg'], bpPrev['diastolic_mmhg'])} mmHg vs previous'}',
               ),
             ],
             if (weight != null) ...[
