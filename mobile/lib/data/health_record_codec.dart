@@ -15,5 +15,10 @@ class HealthRecordCodec {
     if (entry['diastolic_mmhg'] != null) 'diastolic_mmhg': entry['diastolic_mmhg'],
     if (entry['pulse_bpm'] != null) 'pulse_bpm': entry['pulse_bpm'],
     if (entry['notes'] != null) 'notes': entry['notes'],
+    if (entry['lab_test_name'] != null) 'lab_test_name': entry['lab_test_name'],
+    if (entry['lab_value'] != null) 'lab_value': entry['lab_value'],
+    if (entry['lab_unit'] != null) 'lab_unit': entry['lab_unit'],
+    if (entry['lab_reference_range'] != null) 'lab_reference_range': entry['lab_reference_range'],
+    if (entry['lab_status'] != null) 'lab_status': entry['lab_status'],
   };
 }
