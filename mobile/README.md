@@ -12,7 +12,8 @@ Private Android-first Flutter application for Abba's personal health records.
 - Weight, meal descriptions, activity type/duration, and symptom descriptions can be logged with optional notes.
 - Local schema version 4 upgrades earlier app databases in place.
 - SQLite local storage: readings are saved on-device and remain available offline.
-- Each entry is marked `pending` for future secure cloud synchronisation.
+- Each entry has a stable client UUID and is marked `pending` until the cloud confirms it.
+- Authenticated manual sync uploads pending and previously failed entries to the owner's private Supabase profile using an idempotent `(profile_id, client_record_id)` upsert. Failed records remain on-device and can be retried.
 
 ## Run locally
 
@@ -45,14 +46,14 @@ Apply it to the existing Supabase project using the Supabase Dashboard SQL Edito
 - `health_records`: timestamped, typed health records with JSON payloads and stable client-generated IDs for idempotent sync.
 - Row Level Security policies and an invitation-acceptance function.
 
-The migration is committed to the repository but has **not** been executed against the live Supabase project. Verify the project and review the SQL before applying it. Do not paste service-role keys into the app or repository. The mobile app now has an email/password sign-in and sign-up screen and creates the signed-in owner's `health_profiles` row after authentication. This profile step requires the migration to have been applied first. Email confirmation settings are controlled in Supabase Auth.
+The migrations are committed to the repository but have **not** been executed against the live Supabase project. Apply `202612130001_vitalia_health_foundation.sql` first, then `202612130002_vitalia_function_privileges.sql`. Verify the project and review the SQL before applying it. Do not paste service-role keys into the app or repository. The mobile app now has an email/password sign-in and sign-up screen and creates the signed-in owner's `health_profiles` row after authentication. This profile step requires the migration to have been applied first. Email confirmation settings are controlled in Supabase Auth.
 
-The local SQLite schema now assigns a stable UUID to each measurement and tracks pending/synced/error states. Existing version-1 local databases are upgraded in place. Cloud sync is not implemented yet; records remain local until authenticated sync is added. The current local SQLite database is not encrypted yet.
+The local SQLite schema now assigns a stable UUID to each measurement and tracks pending/synced/error states. Existing version-1 local databases are upgraded in place. Authenticated manual cloud sync is now implemented in the app. Automatic background sync, encrypted SQLite, conflict resolution for edits, and live-project verification are still outstanding. The current local SQLite database is not encrypted yet.
 
 ## Next engineering stages
 
 1. Complete and test Supabase authentication and a per-user health profile (starter implementation is committed).
-2. Add encrypted local storage and a conflict-safe offline sync queue.
+2. Complete cloud backup and offline synchronisation: manual idempotent upload is implemented; background retry, encryption and conflict handling remain.
 3. Add row-level security and explicit Abba-approved family access.
 4. Expand health records with notes and lab results (weight, meals, activity, and symptom logging are now in the starter).
 5. Integrate WHOOP and Android Health Connect.
