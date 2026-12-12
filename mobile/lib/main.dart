@@ -337,6 +337,18 @@ class _HealthTrendsState extends State<_HealthTrends> {
                 child: const SizedBox.expand(),
               ),
             ),
+            if (metric == 'blood_pressure') ...[
+              const SizedBox(height: 4),
+              Row(children: [
+                Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFF648273), shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                const Text('Systolic', style: TextStyle(fontSize: 11, color: Colors.black54)),
+                const SizedBox(width: 16),
+                Container(width: 9, height: 9, decoration: const BoxDecoration(color: Color(0xFFB18A55), shape: BoxShape.circle)),
+                const SizedBox(width: 5),
+                const Text('Diastolic', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              ]),
+            ],
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text('${values.length} readings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
