@@ -131,7 +131,7 @@ class HealthStore {
       _db!.query('health_entries', orderBy: 'recorded_at DESC', limit: limit);
 
   Future<List<Map<String, Object?>>> pendingEntries({int limit = 100}) async =>
-      _db!.query('health_entries', where: "sync_status = 'pending'", orderBy: 'created_at ASC', limit: limit);
+      _db!.query('health_entries', where: "sync_status IN ('pending', 'error')", orderBy: 'created_at ASC', limit: limit);
 
   Future<void> markSynced(String clientRecordId, String profileId) async {
     await _db!.update('health_entries', {
