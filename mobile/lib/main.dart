@@ -61,7 +61,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> refresh() async {
-    final rows = await HealthStore.instance.latestEntries();
+    final rows = await HealthStore.instance.latestEntries(limit: 500);
     if (!mounted) return;
     setState(() { entries = rows; loading = false; });
   }
@@ -124,6 +124,8 @@ class _HomeScreenState extends State<HomeScreen> {
             Text('Your health,\none step at a time.', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.12)),
             const SizedBox(height: 22),
             _HealthOverview(entries: entries),
+            const SizedBox(height: 14),
+            _HealthTrends(entries: entries),
             const SizedBox(height: 18),
             Card(child: Padding(
               padding: const EdgeInsets.all(18),
@@ -263,6 +265,133 @@ class _HealthOverview extends StatelessWidget {
       ),
     );
   }
+}
+
+class _HealthTrends extends StatefulWidget {
+  const _HealthTrends({required this.entries});
+  final List<Map<String, Object?>> entries;
+
+  @override
+  State<_HealthTrends> createState() => _HealthTrendsState();
+}
+
+class _HealthTrendsState extends State<_HealthTrends> {
+  String metric = 'glucose';
+  int days = 30;
+
+  @override
+  Widget build(BuildContext context) {
+    final key = metric == 'glucose' ? 'glucose_mg_dl' : 'weight_kg';
+    final points = widget.entries.where((entry) {
+      if (entry['type'] != metric) return false;
+      final date = DateTime.tryParse(entry['recorded_at'] as String? ?? '');
+      return date != null && date.isAfter(DateTime.now().subtract(Duration(days: days)));
+    }).toList().reversed.toList();
+    final values = points.map((entry) => num.tryParse('${entry[key] ?? ''}')?.toDouble())
+        .whereType<double>().toList();
+    final unit = metric == 'glucose' ? 'mg/dL' : 'kg';
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('YOUR TRENDS', style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.bold, color: Color(0xFF648273))),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: SegmentedButton<String>(
+              segments: const [
+                ButtonSegment(value: 'glucose', label: Text('Glucose')),
+                ButtonSegment(value: 'weight', label: Text('Weight')),
+              ],
+              selected: {metric},
+              onSelectionChanged: (selection) => setState(() => metric = selection.first),
+              showSelectedIcon: false,
+            )),
+          ]),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerRight,
+            child: DropdownButton<int>(
+              value: days,
+              underline: const SizedBox.shrink(),
+              items: const [
+                DropdownMenuItem(value: 7, child: Text('Last 7 days')),
+                DropdownMenuItem(value: 30, child: Text('Last 30 days')),
+                DropdownMenuItem(value: 90, child: Text('Last 90 days')),
+              ],
+              onChanged: (value) { if (value != null) setState(() => days = value); },
+            ),
+          ),
+          if (values.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 24),
+              child: Text('Log a few ${metric == 'glucose' ? 'glucose readings' : 'weight readings'} to see your trend here.', style: const TextStyle(color: Colors.black54)),
+            )
+          else ...[
+            SizedBox(
+              height: 150,
+              width: double.infinity,
+              child: CustomPaint(
+                painter: _TrendPainter(values: values),
+                child: const SizedBox.expand(),
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('${values.length} readings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+              Text('Latest: ${values.last.toStringAsFixed(1)} $unit', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+            ]),
+            const SizedBox(height: 6),
+            const Text('A visual record of your measurements, not a diagnosis or target range.', style: TextStyle(fontSize: 11, color: Colors.black45)),
+          ],
+        ]),
+      ),
+    );
+  }
+}
+
+class _TrendPainter extends CustomPainter {
+  _TrendPainter({required this.values});
+  final List<double> values;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty || size.isEmpty) return;
+    const left = 8.0;
+    const right = 8.0;
+    const top = 12.0;
+    const bottom = 12.0;
+    final chart = Rect.fromLTRB(left, top, size.width - right, size.height - bottom);
+    final gridPaint = Paint()..color = const Color(0xFFE8EBE5)..strokeWidth = 1;
+    for (var i = 0; i < 4; i++) {
+      final y = chart.top + chart.height * i / 3;
+      canvas.drawLine(Offset(chart.left, y), Offset(chart.right, y), gridPaint);
+    }
+    final minValue = values.reduce((a, b) => a < b ? a : b);
+    final maxValue = values.reduce((a, b) => a > b ? a : b);
+    final spread = maxValue - minValue;
+    final padding = spread == 0 ? (maxValue.abs() * 0.05).clamp(1.0, 10.0) : spread * 0.18;
+    final low = minValue - padding;
+    final high = maxValue + padding;
+    final points = <Offset>[];
+    for (var i = 0; i < values.length; i++) {
+      final x = values.length == 1 ? chart.center.dx : chart.left + chart.width * i / (values.length - 1);
+      final y = chart.bottom - ((values[i] - low) / (high - low)) * chart.height;
+      points.add(Offset(x, y));
+    }
+    final line = Paint()..color = const Color(0xFF648273)..strokeWidth = 2.5..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+    if (points.length > 1) {
+      final path = Path()..moveTo(points.first.dx, points.first.dy);
+      for (var i = 1; i < points.length; i++) { path.lineTo(points[i].dx, points[i].dy); }
+      canvas.drawPath(path, line);
+    }
+    final dot = Paint()..color = const Color(0xFF547665);
+    for (final point in points) { canvas.drawCircle(point, 3.5, dot); }
+  }
+
+  @override
+  bool shouldRepaint(covariant _TrendPainter oldDelegate) =>
+      oldDelegate.values.length != values.length ||
+      oldDelegate.values.asMap().entries.any((entry) => entry.value != values[entry.key]);
 }
 
 class _OverviewLine extends StatelessWidget {
