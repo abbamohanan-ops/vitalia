@@ -49,7 +49,7 @@ jobs:
         working-directory: mobile
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: >-
           flutter build apk --debug
           --dart-define=SUPABASE_URL=${SUPABASE_URL}
