@@ -1,15 +1,22 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'data/health_store.dart';
+import 'config/app_config.dart';
+import 'auth/auth_gate.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await HealthStore.instance.open();
-  runApp(const VitaliaApp());
+  if (AppConfig.hasSupabase) {
+    await Supabase.initialize(url: AppConfig.supabaseUrl, anonKey: AppConfig.supabaseAnonKey);
+  }
+  runApp(VitaliaApp(cloudConfigured: AppConfig.hasSupabase));
 }
 
 class VitaliaApp extends StatelessWidget {
-  const VitaliaApp({super.key});
+  const VitaliaApp({super.key, required this.cloudConfigured});
+  final bool cloudConfigured;
 
   @override
   Widget build(BuildContext context) {
@@ -29,13 +36,14 @@ class VitaliaApp extends StatelessWidget {
           enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE4E5DD))),
         ),
       ),
-      home: const HomeScreen(),
+      home: cloudConfigured ? const AuthGate(child: HomeScreen(cloudEnabled: true)) : const HomeScreen(cloudEnabled: false),
     );
   }
 }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.cloudEnabled});
+  final bool cloudEnabled;
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
@@ -70,7 +78,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('vitalia', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1)),
-        actions: [IconButton(onPressed: refresh, icon: const Icon(Icons.sync), tooltip: 'Refresh local records')],
+        actions: [
+          IconButton(onPressed: refresh, icon: const Icon(Icons.sync), tooltip: 'Refresh local records'),
+          if (cloudEnabled) IconButton(
+            onPressed: () => Supabase.instance.client.auth.signOut(),
+            icon: const Icon(Icons.logout),
+            tooltip: 'Sign out',
+          ),
+        ],
       ),
       body: RefreshIndicator(
         onRefresh: refresh,
@@ -115,7 +130,12 @@ class _HomeScreenState extends State<HomeScreen> {
             else
               ...entries.map((entry) => _EntryTile(entry: entry)),
             const SizedBox(height: 16),
-            const Text('Your records are saved on this phone first. Cloud backup and authorised family access will be added in a later stage.', style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.5)),
+            Text(
+              cloudEnabled
+                  ? 'You are signed in. Cloud backup is being prepared; local entries remain on this phone until sync is enabled.'
+                  : 'Local-only mode: add --dart-define=SUPABASE_URL=... and --dart-define=SUPABASE_ANON_KEY=... to enable private sign-in and cloud features.',
+              style: const TextStyle(color: Colors.black54, fontSize: 12, height: 1.5),
+            ),
           ],
         ),
       ),
@@ -267,8 +287,6 @@ class _EntrySheetState extends State<EntrySheet> {
           const SizedBox(height: 18),
           if (isMeal || isSymptom) ...[
             _field(isMeal ? 'What did you eat?' : 'What are you experiencing?', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please add a description' : null),
-          ] else if (isMeal) ...[
-            _field('What did you eat?', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please describe the meal' : null),
           ] else if (isExercise) ...[
             _field('Activity (e.g. walking, cycling)', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter an activity' : null),
             const SizedBox(height: 12),
