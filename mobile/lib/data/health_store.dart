@@ -13,7 +13,7 @@ class HealthStore {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'vitalia_health.db'),
-      version: 3,
+      version: 4,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE health_entries (
@@ -24,6 +24,8 @@ class HealthStore {
             recorded_at TEXT NOT NULL,
             glucose_mg_dl REAL,
             weight_kg REAL,
+            detail TEXT,
+            duration_minutes INTEGER,
             timing TEXT,
             meal TEXT,
             minutes_after_meal INTEGER,
@@ -65,6 +67,10 @@ class HealthStore {
         if (oldVersion < 3) {
           await db.execute('ALTER TABLE health_entries ADD COLUMN weight_kg REAL');
         }
+        if (oldVersion < 4) {
+          await db.execute('ALTER TABLE health_entries ADD COLUMN detail TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN duration_minutes INTEGER');
+        }
       },
     );
   }
@@ -93,6 +99,14 @@ class HealthStore {
 
   Future<void> addWeight({required double value, required String notes, required DateTime recordedAt}) async {
     await _insert({'type': 'weight', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'weight_kg': value, 'notes': notes});
+  }
+
+  Future<void> addMeal({required String detail, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'meal', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'notes': notes});
+  }
+
+  Future<void> addExercise({required String detail, required int durationMinutes, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'exercise', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'duration_minutes': durationMinutes, 'notes': notes});
   }
 
   Future<void> _insert(Map<String, Object?> values) async {
