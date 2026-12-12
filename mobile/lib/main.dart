@@ -281,15 +281,16 @@ class _HealthTrendsState extends State<_HealthTrends> {
 
   @override
   Widget build(BuildContext context) {
-    final key = metric == 'glucose' ? 'glucose_mg_dl' : 'weight_kg';
+    final key = metric == 'glucose' ? 'glucose_mg_dl' : metric == 'weight' ? 'weight_kg' : 'systolic_mmhg';
     final points = widget.entries.where((entry) {
-      if (entry['type'] != metric) return false;
+      if (entry['type'] != (metric == 'blood_pressure' ? 'blood_pressure' : metric)) return false;
       final date = DateTime.tryParse(entry['recorded_at'] as String? ?? '');
       return date != null && date.isAfter(DateTime.now().subtract(Duration(days: days)));
     }).toList().reversed.toList();
     final values = points.map((entry) => num.tryParse('${entry[key] ?? ''}')?.toDouble())
         .whereType<double>().toList();
-    final unit = metric == 'glucose' ? 'mg/dL' : 'kg';
+    final diastolicValues = points.map((entry) => num.tryParse('${entry['diastolic_mmhg'] ?? ''}')?.toDouble()).whereType<double>().toList();
+    final unit = metric == 'glucose' ? 'mg/dL' : metric == 'weight' ? 'kg' : 'mmHg';
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(18),
@@ -301,6 +302,7 @@ class _HealthTrendsState extends State<_HealthTrends> {
               segments: const [
                 ButtonSegment(value: 'glucose', label: Text('Glucose')),
                 ButtonSegment(value: 'weight', label: Text('Weight')),
+                ButtonSegment(value: 'blood_pressure', label: Text('BP')),
               ],
               selected: {metric},
               onSelectionChanged: (selection) => setState(() => metric = selection.first),
@@ -324,21 +326,21 @@ class _HealthTrendsState extends State<_HealthTrends> {
           if (values.isEmpty)
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 24),
-              child: Text('Log a few ${metric == 'glucose' ? 'glucose readings' : 'weight readings'} to see your trend here.', style: const TextStyle(color: Colors.black54)),
+              child: Text('Log a few ${metric == 'glucose' ? 'glucose readings' : metric == 'weight' ? 'weight readings' : 'blood pressure readings'} to see your trend here.', style: const TextStyle(color: Colors.black54)),
             )
           else ...[
             SizedBox(
               height: 150,
               width: double.infinity,
               child: CustomPaint(
-                painter: _TrendPainter(values: values),
+                painter: _TrendPainter(values: values, secondValues: metric == 'blood_pressure' ? diastolicValues : null),
                 child: const SizedBox.expand(),
               ),
             ),
             const SizedBox(height: 8),
             Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
               Text('${values.length} readings', style: const TextStyle(fontSize: 11, color: Colors.black54)),
-              Text('Latest: ${values.last.toStringAsFixed(1)} $unit', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+              Text(metric == 'blood_pressure' ? 'Latest: ${values.last.toStringAsFixed(0)}/${diastolicValues.isEmpty ? '—' : diastolicValues.last.toStringAsFixed(0)} $unit' : 'Latest: ${values.last.toStringAsFixed(1)} $unit', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
             ]),
             const SizedBox(height: 6),
             const Text('A visual record of your measurements, not a diagnosis or target range.', style: TextStyle(fontSize: 11, color: Colors.black45)),
@@ -350,8 +352,9 @@ class _HealthTrendsState extends State<_HealthTrends> {
 }
 
 class _TrendPainter extends CustomPainter {
-  _TrendPainter({required this.values});
+  _TrendPainter({required this.values, this.secondValues});
   final List<double> values;
+  final List<double>? secondValues;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -386,12 +389,30 @@ class _TrendPainter extends CustomPainter {
     }
     final dot = Paint()..color = const Color(0xFF547665);
     for (final point in points) { canvas.drawCircle(point, 3.5, dot); }
+    final secondary = secondValues;
+    if (secondary != null && secondary.isNotEmpty) {
+      final secondPoints = <Offset>[];
+      for (var i = 0; i < secondary.length; i++) {
+        final x = secondary.length == 1 ? chart.center.dx : chart.left + chart.width * i / (secondary.length - 1);
+        final y = chart.bottom - ((secondary[i] - low) / (high - low)) * chart.height;
+        secondPoints.add(Offset(x, y));
+      }
+      final secondLine = Paint()..color = const Color(0xFFB18A55)..strokeWidth = 2.5..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+      if (secondPoints.length > 1) {
+        final path = Path()..moveTo(secondPoints.first.dx, secondPoints.first.dy);
+        for (var i = 1; i < secondPoints.length; i++) { path.lineTo(secondPoints[i].dx, secondPoints[i].dy); }
+        canvas.drawPath(path, secondLine);
+      }
+      final secondDot = Paint()..color = const Color(0xFFB18A55);
+      for (final point in secondPoints) { canvas.drawCircle(point, 3.5, secondDot); }
+    }
   }
 
   @override
   bool shouldRepaint(covariant _TrendPainter oldDelegate) =>
       oldDelegate.values.length != values.length ||
-      oldDelegate.values.asMap().entries.any((entry) => entry.value != values[entry.key]);
+      oldDelegate.values.asMap().entries.any((entry) => entry.value != values[entry.key]) ||
+      oldDelegate.secondValues?.join(',') != secondValues?.join(',');
 }
 
 class _OverviewLine extends StatelessWidget {
