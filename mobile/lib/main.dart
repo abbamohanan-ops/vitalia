@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'data/health_store.dart';
+import 'data/health_sync_service.dart';
 import 'config/app_config.dart';
 import 'auth/auth_gate.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -51,6 +52,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<Map<String, Object?>> entries = [];
   bool loading = true;
+  bool syncing = false;
 
   @override
   void initState() {
@@ -62,6 +64,24 @@ class _HomeScreenState extends State<HomeScreen> {
     final rows = await HealthStore.instance.latestEntries();
     if (!mounted) return;
     setState(() { entries = rows; loading = false; });
+  }
+
+  Future<void> syncNow() async {
+    if (syncing) return;
+    setState(() => syncing = true);
+    try {
+      final result = await HealthSyncService.instance.syncPending();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('Sync complete: ${result.synced} uploaded, ${result.failed} failed, ${result.remaining} still waiting.'),
+      ));
+      await refresh();
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sync unavailable: $error')));
+    } finally {
+      if (mounted) setState(() => syncing = false);
+    }
   }
 
   Future<void> addEntry(String type) async {
@@ -80,6 +100,13 @@ class _HomeScreenState extends State<HomeScreen> {
         title: const Text('vitalia', style: TextStyle(fontSize: 28, fontWeight: FontWeight.w600, letterSpacing: -1)),
         actions: [
           IconButton(onPressed: refresh, icon: const Icon(Icons.sync), tooltip: 'Refresh local records'),
+          if (cloudEnabled) IconButton(
+            onPressed: syncing ? null : syncNow,
+            icon: syncing
+                ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.cloud_upload_outlined),
+            tooltip: 'Sync health records',
+          ),
           if (cloudEnabled) IconButton(
             onPressed: () => Supabase.instance.client.auth.signOut(),
             icon: const Icon(Icons.logout),
@@ -132,7 +159,7 @@ class _HomeScreenState extends State<HomeScreen> {
             const SizedBox(height: 16),
             Text(
               cloudEnabled
-                  ? 'You are signed in. Cloud backup is being prepared; local entries remain on this phone until sync is enabled.'
+                  ? 'Signed in. Use the cloud button to securely back up saved health entries.'
                   : 'Local-only mode: add --dart-define=SUPABASE_URL=... and --dart-define=SUPABASE_ANON_KEY=... to enable private sign-in and cloud features.',
               style: const TextStyle(color: Colors.black54, fontSize: 12, height: 1.5),
             ),
