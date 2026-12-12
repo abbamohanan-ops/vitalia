@@ -1,6 +1,7 @@
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
+import 'health_record_codec.dart';
 
 class HealthStore {
   HealthStore._();
@@ -80,7 +81,7 @@ class HealthStore {
     int? minutesAfterMeal, required String notes, required DateTime recordedAt,
   }) async {
     await _insert({
-      'type': 'glucose', 'recorded_at': recordedAt.toUtc().toIso8601String(),
+      'type': 'glucose', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt),
       'glucose_mg_dl': value, 'timing': timing, 'meal': meal,
       'minutes_after_meal': minutesAfterMeal, 'notes': notes,
     });
@@ -91,26 +92,26 @@ class HealthStore {
     required String notes, required DateTime recordedAt,
   }) async {
     await _insert({
-      'type': 'blood_pressure', 'recorded_at': recordedAt.toUtc().toIso8601String(),
+      'type': 'blood_pressure', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt),
       'systolic_mmhg': systolic, 'diastolic_mmhg': diastolic,
       'pulse_bpm': pulse, 'notes': notes,
     });
   }
 
   Future<void> addWeight({required double value, required String notes, required DateTime recordedAt}) async {
-    await _insert({'type': 'weight', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'weight_kg': value, 'notes': notes});
+    await _insert({'type': 'weight', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'weight_kg': value, 'notes': notes});
   }
 
   Future<void> addMeal({required String detail, required String notes, required DateTime recordedAt}) async {
-    await _insert({'type': 'meal', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'notes': notes});
+    await _insert({'type': 'meal', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'notes': notes});
   }
 
   Future<void> addSymptom({required String detail, required String notes, required DateTime recordedAt}) async {
-    await _insert({'type': 'symptom', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'notes': notes});
+    await _insert({'type': 'symptom', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'notes': notes});
   }
 
   Future<void> addExercise({required String detail, required int durationMinutes, required String notes, required DateTime recordedAt}) async {
-    await _insert({'type': 'exercise', 'recorded_at': recordedAt.toUtc().toIso8601String(), 'detail': detail, 'duration_minutes': durationMinutes, 'notes': notes});
+    await _insert({'type': 'exercise', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'duration_minutes': durationMinutes, 'notes': notes});
   }
 
   Future<void> _insert(Map<String, Object?> values) async {
