@@ -41,6 +41,10 @@ jobs:
       - name: Run automated tests
         working-directory: mobile
         run: flutter test --reporter expanded
+      - name: Generate Android platform scaffolding
+        working-directory: mobile
+        run: flutter create --platforms=android --project-name vitalia_mobile --org com.vitalia .
+
       - name: Build Android debug APK
         working-directory: mobile
         run: flutter build apk --debug
