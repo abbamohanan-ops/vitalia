@@ -93,6 +93,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 ]),
                 const SizedBox(height: 10),
                 SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => addEntry('weight'), icon: const Icon(Icons.monitor_weight_outlined), label: const Text('Add weight'))),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: OutlinedButton.icon(onPressed: () => addEntry('meal'), icon: const Icon(Icons.restaurant_outlined), label: const Text('Log meal'))),
+                  const SizedBox(width: 10),
+                  Expanded(child: OutlinedButton.icon(onPressed: () => addEntry('exercise'), icon: const Icon(Icons.directions_walk_outlined), label: const Text('Log activity'))),
+                ]),
               ]),
             )),
             const SizedBox(height: 18),
