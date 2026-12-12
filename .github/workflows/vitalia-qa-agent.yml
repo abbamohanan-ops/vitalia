@@ -1,0 +1,53 @@
+name: Vitalia QA agent
+
+on:
+  push:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/vitalia-qa-agent.yml"
+  pull_request:
+    paths:
+      - "mobile/**"
+      - ".github/workflows/vitalia-qa-agent.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "30 2 * * 1"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: vitalia-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  flutter-quality:
+    name: Flutter analysis, tests and Android build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Resolve dependencies
+        working-directory: mobile
+        run: flutter pub get
+      - name: Analyze Dart code
+        working-directory: mobile
+        run: flutter analyze
+      - name: Run automated tests
+        working-directory: mobile
+        run: flutter test --reporter expanded
+      - name: Build Android debug APK
+        working-directory: mobile
+        run: flutter build apk --debug
+      - name: Upload debug APK for QA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vitalia-android-debug
+          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          retention-days: 7
