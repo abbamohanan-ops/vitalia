@@ -60,6 +60,24 @@ void main() {
       });
     });
 
+    test('keeps lab result fields in the cloud payload', () {
+      final payload = HealthRecordCodec.payloadFromEntry({
+        'lab_test_name': 'HbA1c', 'lab_value': '6.2', 'lab_unit': '%',
+        'lab_reference_range': 'Below 5.7%', 'lab_status': 'Above range',
+        'notes': 'Collected at clinic',
+      });
+      expect(payload, {
+        'lab_test_name': 'HbA1c', 'lab_value': '6.2', 'lab_unit': '%',
+        'lab_reference_range': 'Below 5.7%', 'lab_status': 'Above range',
+        'notes': 'Collected at clinic',
+      });
+    });
+
+    test('keeps general note details in the cloud payload', () {
+      expect(HealthRecordCodec.payloadFromEntry({'detail': 'Discuss results with doctor'}),
+        {'detail': 'Discuss results with doctor'});
+    });
+
     test('does not add absent fields to a payload', () {
       expect(HealthRecordCodec.payloadFromEntry({}), isEmpty);
     });
