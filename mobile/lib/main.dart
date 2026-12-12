@@ -103,13 +103,13 @@ class _HomeScreenState extends State<HomeScreen> {
             )),
             const SizedBox(height: 18),
             Row(children: [
-              Text('Recent measurements', style: Theme.of(context).textTheme.titleLarge),
+              Text('Recent health entries', style: Theme.of(context).textTheme.titleLarge),
               const Spacer(),
               TextButton(onPressed: refresh, child: const Text('Refresh')),
             ]),
             if (loading) const Center(child: Padding(padding: EdgeInsets.all(28), child: CircularProgressIndicator()))
             else if (entries.isEmpty)
-              const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Your readings will appear here. Add a glucose or blood pressure reading to begin.')))
+              const Card(child: Padding(padding: EdgeInsets.all(20), child: Text('Your health entries will appear here. Add a reading, meal, or activity to begin.')))
             else
               ...entries.map((entry) => _EntryTile(entry: entry)),
             const SizedBox(height: 16),
@@ -205,6 +205,12 @@ class _EntrySheetState extends State<EntrySheet> {
     super.dispose();
   }
 
+  String? positiveInteger(String? value) {
+    final n = int.tryParse(value ?? '');
+    if (n == null || n <= 0) return 'Enter whole minutes greater than zero';
+    return null;
+  }
+
   String? positiveNumber(String? value, {bool optional = false}) {
     if (optional && (value == null || value.trim().isEmpty)) return null;
     final n = num.tryParse(value ?? '');
@@ -258,7 +264,7 @@ class _EntrySheetState extends State<EntrySheet> {
           ] else if (isExercise) ...[
             _field('Activity (e.g. walking, cycling)', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter an activity' : null),
             const SizedBox(height: 12),
-            _field('Duration (minutes)', duration, validator: positiveNumber),
+            _field('Duration (minutes)', duration, validator: positiveInteger),
           ] else if (isWeight) ...[
             _field('Weight (kg)', weight, validator: positiveNumber, decimal: true),
           ] else if (isGlucose) ...[
