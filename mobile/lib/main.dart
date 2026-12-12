@@ -99,6 +99,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(width: 10),
                   Expanded(child: OutlinedButton.icon(onPressed: () => addEntry('exercise'), icon: const Icon(Icons.directions_walk_outlined), label: const Text('Log activity'))),
                 ]),
+                const SizedBox(height: 8),
+                SizedBox(width: double.infinity, child: OutlinedButton.icon(onPressed: () => addEntry('symptom'), icon: const Icon(Icons.note_alt_outlined), label: const Text('Record a symptom'))),
               ]),
             )),
             const SizedBox(height: 18),
@@ -155,6 +157,7 @@ class _EntryTile extends StatelessWidget {
       'weight' => 'Weight',
       'meal' => 'Meal',
       'exercise' => 'Activity',
+      'symptom' => 'Symptom',
       _ => 'Health record',
     };
     final value = type == 'glucose'
@@ -165,7 +168,7 @@ class _EntryTile extends StatelessWidget {
       : type == 'exercise' ? '${entry['duration_minutes'] ?? '—'} min'
       : (entry['detail'] as String? ?? 'Entry');
     return Card(child: ListTile(
-      leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : type == 'weight' ? Icons.monitor_weight_outlined : type == 'meal' ? Icons.restaurant_outlined : Icons.directions_walk_outlined, color: const Color(0xFF547665))),
+      leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : type == 'weight' ? Icons.monitor_weight_outlined : type == 'meal' ? Icons.restaurant_outlined : type == 'symptom' ? Icons.note_alt_outlined : Icons.directions_walk_outlined, color: const Color(0xFF547665))),
       title: Text(title), subtitle: Text(DateFormat('d MMM, h:mm a').format(time)),
       trailing: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
     ));
@@ -198,6 +201,7 @@ class _EntrySheetState extends State<EntrySheet> {
   bool get isWeight => widget.type == 'weight';
   bool get isMeal => widget.type == 'meal';
   bool get isExercise => widget.type == 'exercise';
+  bool get isSymptom => widget.type == 'symptom';
 
   @override
   void dispose() {
@@ -235,6 +239,8 @@ class _EntrySheetState extends State<EntrySheet> {
       await HealthStore.instance.addMeal(detail: detail.text.trim(), notes: notes.text.trim(), recordedAt: capturedAt);
     } else if (isExercise) {
       await HealthStore.instance.addExercise(detail: detail.text.trim(), durationMinutes: int.parse(duration.text), notes: notes.text.trim(), recordedAt: capturedAt);
+    } else if (isSymptom) {
+      await HealthStore.instance.addSymptom(detail: detail.text.trim(), notes: notes.text.trim(), recordedAt: capturedAt);
     } else {
       await HealthStore.instance.addBloodPressure(
         systolic: int.parse(systolic.text), diastolic: int.parse(diastolic.text),
@@ -255,11 +261,13 @@ class _EntrySheetState extends State<EntrySheet> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(8)))),
           const SizedBox(height: 18),
-          Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : isMeal ? 'Log a meal' : isExercise ? 'Log activity' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
+          Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : isMeal ? 'Log a meal' : isExercise ? 'Log activity' : isSymptom ? 'Record a symptom' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
           Text('Recorded automatically: ${DateFormat('d MMM yyyy, h:mm a').format(DateTime.now())}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
           const SizedBox(height: 18),
-          if (isMeal) ...[
+          if (isMeal || isSymptom) ...[
+            _field(isMeal ? 'What did you eat?' : 'What are you experiencing?', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please add a description' : null),
+          ] else if (isMeal) ...[
             _field('What did you eat?', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please describe the meal' : null),
           ] else if (isExercise) ...[
             _field('Activity (e.g. walking, cycling)', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter an activity' : null),
@@ -289,7 +297,7 @@ class _EntrySheetState extends State<EntrySheet> {
           const SizedBox(height: 12),
           TextFormField(controller: notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes (optional)')),
           const SizedBox(height: 18),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving…' : (isMeal || isExercise) ? 'Save entry' : 'Save reading'))),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving…' : (isMeal || isExercise || isSymptom) ? 'Save entry' : 'Save reading'))),
         ]),
       )),
     );
