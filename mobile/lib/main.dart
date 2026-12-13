@@ -132,11 +132,11 @@ class _HomeScreenState extends State<HomeScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
           children: [
-            Text(today.toUpperCase(), style: Theme.of(context).textTheme.labelSmall?.copyWith(letterSpacing: 1.5, color: Colors.black54)),
-            const SizedBox(height: 8),
-            Text('Your health,\none step at a time.', style: Theme.of(context).textTheme.headlineLarge?.copyWith(fontWeight: FontWeight.w500, height: 1.12)),
-            const SizedBox(height: 22),
+            _HomeWelcome(dateLabel: today, entryCount: entries.length, onRefresh: refresh),
+            const SizedBox(height: 16),
             _HealthOverview(entries: entries),
+            const SizedBox(height: 14),
+            _DailyInsights(entries: entries),
             const SizedBox(height: 14),
             _HealthTrends(entries: entries),
             const SizedBox(height: 18),
@@ -205,17 +205,113 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
       ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? const _NutritionScreen() : selectedTab == 3 ? const _ActivityScreen() : const _WhoopScreen(),
-      bottomNavigationBar: NavigationBar(selectedIndex:selectedTab,onDestinationSelected:(i)=>setState(()=>selectedTab=i),destinations:const [
-        NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),
-        NavigationDestination(icon:Icon(Icons.monitor_heart_outlined),label:'Health'),
-        NavigationDestination(icon:Icon(Icons.restaurant_menu_outlined),label:'Nutrition'),
-        NavigationDestination(icon:Icon(Icons.directions_run_outlined),label:'Activity'),
-        NavigationDestination(icon:Icon(Icons.watch_outlined),label:'WHOOP'),
-      ]),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedTab,
+        onDestinationSelected: (i) => setState(() => selectedTab = i),
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+        height: 72,
+        indicatorColor: const Color(0xFFDDE9E0),
+        destinations: const [
+          NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
+          NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), selectedIcon: Icon(Icons.monitor_heart), label: 'Health'),
+          NavigationDestination(icon: Icon(Icons.restaurant_menu_outlined), selectedIcon: Icon(Icons.restaurant_menu), label: 'Nutrition'),
+          NavigationDestination(icon: Icon(Icons.directions_run_outlined), selectedIcon: Icon(Icons.directions_run), label: 'Activity'),
+          NavigationDestination(icon: Icon(Icons.watch_outlined), selectedIcon: Icon(Icons.watch), label: 'WHOOP'),
+        ],
+      ),
     );
   }
 }
 
+
+class _HomeWelcome extends StatelessWidget {
+  const _HomeWelcome({required this.dateLabel, required this.entryCount, required this.onRefresh});
+  final String dateLabel;
+  final int entryCount;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(20),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        begin: Alignment.topLeft, end: Alignment.bottomRight,
+        colors: [Color(0xFF345B4B), Color(0xFF648273)],
+      ),
+      borderRadius: BorderRadius.circular(24),
+    ),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        const Text('VITALIA', style: TextStyle(color: Colors.white70, fontSize: 11, letterSpacing: 2, fontWeight: FontWeight.w700)),
+        const Spacer(),
+        IconButton(
+          onPressed: onRefresh,
+          tooltip: 'Refresh dashboard',
+          icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+          visualDensity: VisualDensity.compact,
+        ),
+      ]),
+      Text(dateLabel, style: const TextStyle(color: Colors.white70, fontSize: 13)),
+      const SizedBox(height: 10),
+      const Text('Your health,\nin one clear view.', style: TextStyle(color: Colors.white, fontSize: 27, height: 1.12, fontWeight: FontWeight.w600, letterSpacing: -0.5)),
+      const SizedBox(height: 16),
+      Row(children: [
+        const Icon(Icons.insights_outlined, color: Colors.white70, size: 17),
+        const SizedBox(width: 7),
+        Text('$entryCount health records saved', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w500)),
+      ]),
+    ]),
+  );
+}
+
+class _DailyInsights extends StatelessWidget {
+  const _DailyInsights({required this.entries});
+  final List<Map<String, Object?>> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = <String, int>{};
+    for (final entry in entries) {
+      final type = '${entry['type'] ?? 'other'}';
+      counts[type] = (counts[type] ?? 0) + 1;
+    }
+    final categories = [
+      ('Glucose', 'glucose', Icons.bloodtype_outlined),
+      ('Blood pressure', 'blood_pressure', Icons.favorite_border),
+      ('Weight', 'weight', Icons.monitor_weight_outlined),
+      ('Meals', 'meal', Icons.restaurant_outlined),
+      ('Activity', 'exercise', Icons.directions_walk_outlined),
+      ('Labs', 'lab_result', Icons.biotech_outlined),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('YOUR HEALTH JOURNAL', style: TextStyle(fontSize: 11, letterSpacing: 1.4, fontWeight: FontWeight.bold, color: Color(0xFF648273))),
+          const SizedBox(height: 5),
+          Text('Insights start with consistent records.', style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          const Text('A simple view of what you have logged so far. As your history grows, Vitalia can help you explore patterns.', style: TextStyle(color: Colors.black54, fontSize: 12, height: 1.45)),
+          const SizedBox(height: 14),
+          Wrap(spacing: 8, runSpacing: 8, children: categories.map((item) {
+            final count = counts[item.$2] ?? 0;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              decoration: BoxDecoration(color: const Color(0xFFF3F5F0), borderRadius: BorderRadius.circular(12)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(item.$3, size: 16, color: const Color(0xFF547665)),
+                const SizedBox(width: 6),
+                Text(item.$1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w500)),
+                const SizedBox(width: 6),
+                Text('$count', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF547665))),
+              ]),
+            );
+          }).toList()),
+        ]),
+      ),
+    );
+  }
+}
 
 class _HistoryScreen extends StatelessWidget {
  const _HistoryScreen({required this.entries,required this.loading,required this.onRefresh});
