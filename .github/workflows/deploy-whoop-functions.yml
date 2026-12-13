@@ -38,5 +38,5 @@ jobs:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
         run: |
           set -euo pipefail
-          supabase functions deploy whoop-sync --project-ref mopafghifqnnufstgagz
-          supabase functions deploy whoop-dashboard --project-ref mopafghifqnnufstgagz
+          supabase functions deploy whoop-sync --project-ref mopafghifqnnufstgagz --yes
+          supabase functions deploy whoop-dashboard --project-ref mopafghifqnnufstgagz --yes
