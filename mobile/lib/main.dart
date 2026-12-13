@@ -204,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? _LoggingScreen(onAdd: addEntry, entries: entries) : selectedTab == 3 ? const _NutritionScreen() : selectedTab == 4 ? const _ActivityScreen() : _WhoopScreen(onSynced: refresh),
+      ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? _LoggingScreen(onAdd: addEntry, entries: entries) : selectedTab == 3 ? const _NutritionScreen() : selectedTab == 4 ? _ActivityScreen(entries: entries, loading: loading, onRefresh: refresh) : _WhoopScreen(onSynced: refresh),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (i) => setState(() => selectedTab = i),
@@ -375,14 +375,53 @@ class _NutritionScreen extends StatelessWidget {
  ]));
 }
 class _ActivityScreen extends StatelessWidget {
- const _ActivityScreen();
- @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Movement & exercise')),body:ListView(padding:const EdgeInsets.all(18),children:[
- Text('Build a consistent movement routine',style:Theme.of(context).textTheme.headlineSmall),
- const Text('Start comfortably and adapt to energy, symptoms, recovery and clinician advice. Increase gradually.'),
- _PlanCard(title:'Daily movement',subtitle:'Gentle baseline',items:['Short walks spread across the day','Break up long sitting periods','Choose a conversational pace']),
- _PlanCard(title:'Strength · 2 days per week',subtitle:'Beginner options',items:['Sit-to-stand from a stable chair','Wall push-ups','Light resistance-band rows','Stop for pain, dizziness or unusual breathlessness']),
- _PlanCard(title:'Recovery',subtitle:'Rest is part of training',items:['Allow easier days after harder sessions','Keep a consistent sleep routine','Record how you felt after activity']),
- ]));
+ const _ActivityScreen({required this.entries, required this.loading, required this.onRefresh});
+ final List<Map<String, Object?>> entries;
+ final bool loading;
+ final Future<void> Function() onRefresh;
+
+ @override
+ Widget build(BuildContext context) {
+   final exercises = entries.where((entry) => entry['type'] == 'exercise').toList()
+     ..sort((a, b) => DateTime.parse(b['recorded_at'] as String).compareTo(DateTime.parse(a['recorded_at'] as String)));
+   return Scaffold(
+     appBar: AppBar(
+       title: const Text('Movement & exercise'),
+       actions: [IconButton(onPressed: onRefresh, icon: const Icon(Icons.refresh), tooltip: 'Refresh activity history')],
+     ),
+     body: RefreshIndicator(
+       onRefresh: onRefresh,
+       child: ListView(padding: const EdgeInsets.all(18), children: [
+         Text('Your activity history', style: Theme.of(context).textTheme.headlineSmall),
+         const SizedBox(height: 5),
+         const Text('Manual exercise logs and workouts imported from connected devices appear here.'),
+         const SizedBox(height: 12),
+         if (loading)
+           const Center(child: Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator()))
+         else if (exercises.isEmpty)
+           const Card(child: Padding(
+             padding: EdgeInsets.all(18),
+             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+               Text('No activities recorded yet', style: TextStyle(fontWeight: FontWeight.w600)),
+               SizedBox(height: 6),
+               Text('Log an exercise or refresh after syncing WHOOP. Your imported workouts will appear in this list.'),
+             ]),
+           ))
+         else ...[
+           Text('${exercises.length} recorded activities', style: Theme.of(context).textTheme.titleMedium),
+           const SizedBox(height: 8),
+           ...exercises.map((entry) => _EntryTile(entry: entry)),
+         ],
+         const SizedBox(height: 22),
+         Text('Build a consistent movement routine', style: Theme.of(context).textTheme.titleLarge),
+         const Text('Start comfortably and adapt to energy, symptoms, recovery and clinician advice. Increase gradually.'),
+         _PlanCard(title:'Daily movement',subtitle:'Gentle baseline',items:['Short walks spread across the day','Break up long sitting periods','Choose a conversational pace']),
+         _PlanCard(title:'Strength · 2 days per week',subtitle:'Beginner options',items:['Sit-to-stand from a stable chair','Wall push-ups','Light resistance-band rows','Stop for pain, dizziness or unusual breathlessness']),
+         _PlanCard(title:'Recovery',subtitle:'Rest is part of training',items:['Allow easier days after harder sessions','Keep a consistent sleep routine','Record how you felt after activity']),
+       ]),
+     ),
+   );
+ }
 }
 class _PlanCard extends StatelessWidget {
  const _PlanCard({required this.title,required this.subtitle,required this.items});
