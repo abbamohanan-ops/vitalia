@@ -54,6 +54,7 @@ class _HomeScreenState extends State<HomeScreen> {
   bool loading = true;
   bool syncing = false;
   String historyFilter = 'all';
+  int selectedTab = 0;
 
   @override
   void initState() {
@@ -118,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ],
       ),
-      body: RefreshIndicator(
+      body: selectedTab == 0 ? RefreshIndicator(
         onRefresh: refresh,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
@@ -195,9 +196,83 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ),
+      ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? const _NutritionScreen() : selectedTab == 3 ? const _ActivityScreen() : const _WhoopScreen(),
+      bottomNavigationBar: NavigationBar(selectedIndex:selectedTab,onDestinationSelected:(i)=>setState(()=>selectedTab=i),destinations:const [
+        NavigationDestination(icon:Icon(Icons.home_outlined),label:'Home'),
+        NavigationDestination(icon:Icon(Icons.monitor_heart_outlined),label:'Health'),
+        NavigationDestination(icon:Icon(Icons.restaurant_menu_outlined),label:'Nutrition'),
+        NavigationDestination(icon:Icon(Icons.directions_run_outlined),label:'Activity'),
+        NavigationDestination(icon:Icon(Icons.watch_outlined),label:'WHOOP'),
+      ]),
     );
   }
+}
+
+
+class _HistoryScreen extends StatelessWidget {
+ const _HistoryScreen({required this.entries,required this.loading,required this.onRefresh});
+ final List<Map<String,Object?>> entries; final bool loading; final Future<void> Function() onRefresh;
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Health history')),body:RefreshIndicator(onRefresh:onRefresh,child:loading?const Center(child:CircularProgressIndicator()):entries.isEmpty?ListView(children:const [Padding(padding:EdgeInsets.all(24),child:Text('Your saved health records will appear here.'))]):ListView(padding:const EdgeInsets.all(16),children:entries.map((e)=>_EntryTile(entry:e)).toList())));
+}
+class _NutritionScreen extends StatelessWidget {
+ const _NutritionScreen();
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Nutrition')),body:ListView(padding:const EdgeInsets.all(18),children:[
+ Text('A steady, nourishing routine',style:Theme.of(context).textTheme.headlineSmall),
+ const Text('Flexible meal-planning guidance, not a prescribed medical diet.'),
+ _PlanCard(title:'Breakfast · 9:30 AM',subtitle:'Kerala-style balanced plate',items:['Egg or another tolerated protein','Vegetables or sambar','A measured portion of puttu, idli, dosa or oats']),
+ _PlanCard(title:'Mid-morning · 11:30 AM',subtitle:'Small snack',items:['A whole fruit portion','A few nuts, if tolerated']),
+ _PlanCard(title:'Lunch · 1:30 PM',subtitle:'Main meal',items:['Fish or chicken, if tolerated','Non-starchy vegetables','A measured serving of brown/red rice']),
+ _PlanCard(title:'Evening · 4:30 PM',subtitle:'Snack',items:['Unsweetened curd if tolerated, or nuts','Water']),
+ _PlanCard(title:'Dinner · 8:00–8:30 PM',subtitle:'Balanced evening meal',items:['Protein with cooked vegetables','A moderate portion of whole grain or millet']),
+ const Text('Avoid known allergens and foods that trigger symptoms. Discuss pregnancy planning and major dietary changes with your clinician.',style:TextStyle(fontSize:12,color:Colors.black54)),
+ ]));
+}
+class _ActivityScreen extends StatelessWidget {
+ const _ActivityScreen();
+ @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Movement & exercise')),body:ListView(padding:const EdgeInsets.all(18),children:[
+ Text('Build a consistent movement routine',style:Theme.of(context).textTheme.headlineSmall),
+ const Text('Start comfortably and adapt to energy, symptoms, recovery and clinician advice. Increase gradually.'),
+ _PlanCard(title:'Daily movement',subtitle:'Gentle baseline',items:['Short walks spread across the day','Break up long sitting periods','Choose a conversational pace']),
+ _PlanCard(title:'Strength · 2 days per week',subtitle:'Beginner options',items:['Sit-to-stand from a stable chair','Wall push-ups','Light resistance-band rows','Stop for pain, dizziness or unusual breathlessness']),
+ _PlanCard(title:'Recovery',subtitle:'Rest is part of training',items:['Allow easier days after harder sessions','Keep a consistent sleep routine','Record how you felt after activity']),
+ ]));
+}
+class _PlanCard extends StatelessWidget {
+ const _PlanCard({required this.title,required this.subtitle,required this.items});
+ final String title,subtitle; final List<String> items;
+ @override Widget build(BuildContext context)=>Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+ Text(title,style:const TextStyle(fontWeight:FontWeight.w700,fontSize:16)),Text(subtitle,style:const TextStyle(color:Color(0xFF648273),fontSize:12)),const SizedBox(height:8),
+ ...items.map((item)=>Padding(padding:const EdgeInsets.only(bottom:6),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('•  '),Expanded(child:Text(item))]))),
+ ])));
+}
+class _WhoopScreen extends StatelessWidget {
+ const _WhoopScreen();
+ @override Widget build(BuildContext context){
+ if(!AppConfig.hasSupabase||Supabase.instance.client.auth.currentUser==null)return Scaffold(appBar:AppBar(title:const Text('WHOOP')),body:const Center(child:Text('Sign in to Vitalia to view WHOOP data.')));
+ return Scaffold(appBar:AppBar(title:const Text('WHOOP recovery & sleep')),body:FutureBuilder(future:Supabase.instance.client.functions.invoke('whoop-dashboard'),builder:(context,snapshot){
+ if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
+ if(snapshot.hasError)return Center(child:Text('WHOOP data could not be loaded: WHOOP data is temporarily unavailable'));
+ final data=snapshot.data?.data;
+ if(data is! Map||data['success']!=true)return const Center(child:Text('No authorised WHOOP data is available. Check the WHOOP connection and sync.'));
+ final latest=data['latest'] as Map? ?? {}; final recovery=latest['recovery'] as Map? ?? {}; final sleep=latest['sleep'] as Map? ?? {}; final cycle=latest['cycle'] as Map? ?? {};
+ return ListView(padding:const EdgeInsets.all(18),children:[
+ Text('Your latest WHOOP snapshot',style:Theme.of(context).textTheme.headlineSmall),
+ _MetricTile(label:'Recovery',value:recovery['recovery']==null?'—':'${'${'}recovery['recovery']}%',detail:'WHOOP estimate; compare with your baseline.'),
+ _MetricTile(label:'HRV',value:recovery['hrv']==null?'—':'${'${'}recovery['hrv']} ms',detail:'Personal trend matters more than a single number.'),
+ _MetricTile(label:'Resting heart rate',value:recovery['rhr']==null?'—':'${'${'}recovery['rhr']} bpm',detail:'Compare with your usual level.'),
+ _MetricTile(label:'Sleep performance',value:sleep['performance']==null?'—':'${'${'}sleep['performance']}%',detail:'Estimated sleep need achieved.'),
+ _MetricTile(label:'Sleep duration',value:sleep['durationHours']==null?'—':'${'${'}sleep['durationHours']} hours',detail:'Wearable estimate, not a clinical sleep test.'),
+ _MetricTile(label:'Daily strain',value:cycle['strain']?.toString()??'—',detail:'WHOOP cardiovascular-load estimate.'),
+ Text('Synced: ${'${'}data['syncedAt']??'not available'}',style:const TextStyle(fontSize:12,color:Colors.black54)),
+ const Text('Wearable metrics are estimates and are not medical diagnoses.',style:TextStyle(fontSize:12,color:Colors.black54)),
+ ]);
+ }));
+ }
+}
+class _MetricTile extends StatelessWidget {
+ const _MetricTile({required this.label,required this.value,required this.detail});
+ final String label,value,detail;
+ @override Widget build(BuildContext context)=>Card(child:ListTile(title:Text(label),trailing:Text(value,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)),subtitle:Text(detail)));
 }
 
 class _HealthOverview extends StatelessWidget {
