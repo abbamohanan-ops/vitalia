@@ -14,7 +14,7 @@ class HealthStore {
     final root = await getDatabasesPath();
     _db = await openDatabase(
       p.join(root, 'vitalia_health.db'),
-      version: 5,
+      version: 6,
       onCreate: (db, version) async {
         await db.execute('''
           CREATE TABLE health_entries (
@@ -34,6 +34,13 @@ class HealthStore {
             diastolic_mmhg INTEGER,
             pulse_bpm INTEGER,
             notes TEXT,
+            quantity REAL,
+            quantity_unit TEXT,
+            metric_name TEXT,
+            metric_value REAL,
+            metric_unit TEXT,
+            intensity TEXT,
+            distance_km REAL,
             lab_test_name TEXT,
             lab_value TEXT,
             lab_unit TEXT,
@@ -76,6 +83,15 @@ class HealthStore {
         if (oldVersion < 4) {
           await db.execute('ALTER TABLE health_entries ADD COLUMN detail TEXT');
           await db.execute('ALTER TABLE health_entries ADD COLUMN duration_minutes INTEGER');
+        }
+        if (oldVersion < 6) {
+          await db.execute('ALTER TABLE health_entries ADD COLUMN quantity REAL');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN quantity_unit TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN metric_name TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN metric_value REAL');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN metric_unit TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN intensity TEXT');
+          await db.execute('ALTER TABLE health_entries ADD COLUMN distance_km REAL');
         }
         if (oldVersion < 5) {
           await db.execute('ALTER TABLE health_entries ADD COLUMN lab_test_name TEXT');
@@ -144,16 +160,20 @@ class HealthStore {
     await _insert({'type': 'weight', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'weight_kg': value, 'notes': notes});
   }
 
-  Future<void> addMeal({required String detail, required String notes, required DateTime recordedAt}) async {
-    await _insert({'type': 'meal', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'notes': notes});
+  Future<void> addMeal({required String detail, required double quantity, required String quantityUnit, required String meal, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'meal', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'quantity': quantity, 'quantity_unit': quantityUnit, 'meal': meal, 'notes': notes});
+  }
+
+  Future<void> addVitalMetric({required String name, required double value, required String unit, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'vital_metric', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'metric_name': name, 'metric_value': value, 'metric_unit': unit, 'notes': notes});
   }
 
   Future<void> addSymptom({required String detail, required String notes, required DateTime recordedAt}) async {
     await _insert({'type': 'symptom', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'notes': notes});
   }
 
-  Future<void> addExercise({required String detail, required int durationMinutes, required String notes, required DateTime recordedAt}) async {
-    await _insert({'type': 'exercise', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'duration_minutes': durationMinutes, 'notes': notes});
+  Future<void> addExercise({required String detail, required int durationMinutes, required String intensity, double? distanceKm, required String notes, required DateTime recordedAt}) async {
+    await _insert({'type': 'exercise', 'recorded_at': HealthRecordCodec.utcTimestamp(recordedAt), 'detail': detail, 'duration_minutes': durationMinutes, 'intensity': intensity, 'distance_km': distanceKm, 'notes': notes});
   }
 
   Future<void> addNote({required String detail, required String notes, required DateTime recordedAt}) async {
