@@ -4,17 +4,17 @@
 @media(max-width:900px){.shell{grid-template-columns:1fr}.side{height:auto;position:relative;padding:14px 18px}.brand{margin:0 0 12px}.nav{display:flex;overflow:auto;gap:4px}.nav button{white-space:nowrap;width:auto;padding:10px}.navlabel,.sidebottom{display:none}.main{padding:0 18px 25px}.top{margin-bottom:25px}.metrics{grid-template-columns:repeat(2,1fr)}.habits{grid-template-columns:repeat(2,1fr)}.foodgrid{grid-template-columns:repeat(2,1fr)}}@media(max-width:580px){.main{padding:0 13px 24px}.welcome{min-height:150px}.art{width:100px;height:100px;font-size:10px}.art:before{width:42px;height:42px}.metrics{gap:8px}.metric{padding:14px}.value{font-size:26px}.dashgrid,.mealgrid,.trackgrid,.records{grid-template-columns:1fr}.foodgrid{grid-template-columns:1fr}.pagetitle{align-items:flex-start}.stamp{font-size:9px;padding:9px}.footer{display:block;line-height:2}.actions button{padding:8px}.crumb{font-size:9px}}
 @media print{.side,.top,.filters,.actions,.footer,.primary,.link{display:none!important}.shell{display:block}.main{padding:0}.page{display:none!important}#meals{display:block!important}.mealgrid{grid-template-columns:1fr 1fr}.mealday{break-inside:avoid}}
 </style><script>
-// Supabase recovery emails may return to the project Site URL. Route recovery
-// sessions to the dedicated password form while preserving the one-time token.
-(() => {
-  const query = new URLSearchParams(location.search);
-  const hash = new URLSearchParams(location.hash.slice(1));
-  const recovery = query.get("type") === "recovery" || hash.get("type") === "recovery";
-  if (recovery) {
-    const target = new URL("./reset-password.html", location.href);
-    target.search = location.search;
-    target.hash = location.hash;
-    location.replace(target.toString());
+/* Vitalia recovery-link router. Runs before the dashboard renders. */
+(function () {
+  try {
+    var params = new URLSearchParams(window.location.hash.substring(1));
+    var query = new URLSearchParams(window.location.search);
+    var isRecovery = params.get("type") === "recovery" || query.get("type") === "recovery";
+    if (!isRecovery) return;
+    var destination = window.location.pathname.replace(/\/$/, "") + "/reset-password.html";
+    window.location.replace(destination + window.location.search + window.location.hash);
+  } catch (e) {
+    console.error("Vitalia recovery routing failed", e);
   }
 })();
 </script>
