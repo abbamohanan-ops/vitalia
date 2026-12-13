@@ -162,6 +162,21 @@ class HealthStore {
   Future<List<Map<String, Object?>>> pendingEntries({int limit = 100}) async =>
       _db!.query('health_entries', where: "sync_status IN ('pending', 'error')", orderBy: 'created_at ASC', limit: limit);
 
+  Future<void> importCloudEntry(Map<String, Object?> entry) async {
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _db!.insert(
+      'health_entries',
+      {
+        ...entry,
+        'sync_status': 'synced',
+        'sync_error': null,
+        'created_at': now,
+        'updated_at': now,
+      },
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
   Future<void> markSynced(String clientRecordId, String profileId) async {
     await _db!.update('health_entries', {
       'profile_id': profileId, 'sync_status': 'synced',
