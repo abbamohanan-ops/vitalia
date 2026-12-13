@@ -552,8 +552,8 @@ class _EntrySheetState extends State<EntrySheet> {
   final labUnit = TextEditingController();
   final labRange = TextEditingController();
   final labStatus = TextEditingController();
-  String meal = 'Lunch';
-  String timing = 'After meal';
+  String meal = 'Breakfast';
+  String timing = 'Fasting';
   String interval = '120';
   bool saving = false;
 
@@ -592,7 +592,8 @@ class _EntrySheetState extends State<EntrySheet> {
     final capturedAt = DateTime.now().toUtc();
     if (isGlucose) {
       await HealthStore.instance.addGlucose(
-        value: double.parse(glucose.text), timing: timing, meal: meal,
+        value: double.parse(glucose.text), timing: timing,
+        meal: (timing == 'Before meal' || timing == 'After meal') ? meal : null,
         minutesAfterMeal: timing == 'After meal' ? int.parse(interval) : null,
         notes: notes.text.trim(), recordedAt: capturedAt,
       );
