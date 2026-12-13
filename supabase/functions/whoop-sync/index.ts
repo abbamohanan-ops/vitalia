@@ -67,6 +67,19 @@ function recordStart(record: any) {
   return record.start ?? record.created_at ?? null;
 }
 
+async function stableWorkoutUuid(workoutId: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("vitalia-whoop-workout:" + workoutId));
+  const bytes = new Uint8Array(digest).slice(0, 16);
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = Array.from(bytes).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `${hex.slice(0,8)}-${hex.slice(8,12)}-${hex.slice(12,16)}-${hex.slice(16,20)}-${hex.slice(20)}`;
+}
+
+function finiteNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Use POST to sync WHOOP data." }, 405);
@@ -158,6 +171,78 @@ Deno.serve(async (req) => {
         saved += rows.slice(i, i + 100).length;
       }
     }
+    // Mirror WHOOP workouts into the owner's unified health journal. The deterministic
+    // UUID derived from the WHOOP workout ID makes every refresh idempotent.
+    const { data: healthProfile, error: healthProfileError } = await supabase
+      .from("health_profiles").select("id").eq("owner_user_id", authData.user.id).maybeSingle();
+    if (healthProfileError) throw new Error("Could not find the private Vitalia health profile for WHOOP workout import.");
+    let importedWorkouts = 0;
+    if (healthProfile?.id) {
+      const exerciseRows = [];
+      for (const workout of workouts) {
+        const whoopId = workout.id ?? workout.workout_id;
+        if (whoopId === undefined || whoopId === null) continue;
+        const score = workout.score ?? {};
+        const startAt = workout.start ?? workout.created_at ?? null;
+        if (!startAt || Number.isNaN(new Date(startAt).getTime())) continue;
+        const endAt = workout.end ?? null;
+        const durationMinutes = endAt && !Number.isNaN(new Date(endAt).getTime())
+          ? Math.max(0, Math.round((new Date(endAt).getTime() - new Date(startAt).getTime()) / 60000))
+          : null;
+        const sport = workout.sport_name ?? "Workout";
+        const averageHeartRate = finiteNumber(score.average_heart_rate ?? workout.average_heart_rate);
+        const maxHeartRate = finiteNumber(score.max_heart_rate ?? workout.max_heart_rate);
+        const strain = finiteNumber(score.strain ?? workout.strain);
+        const kilojoules = finiteNumber(score.kilojoule ?? score.kilojoules ?? workout.kilojoule);
+        const caloriesKcal = kilojoules === null ? null : Math.round(kilojoules / 4.184);
+        const distanceMeters = finiteNumber(score.distance_meter ?? workout.distance_meter);
+        const distanceKm = distanceMeters === null ? null : distanceMeters / 1000;
+        const percentRecorded = finiteNumber(score.percent_recorded ?? workout.percent_recorded);
+        const altitudeGainMeters = finiteNumber(score.altitude_gain_meter ?? workout.altitude_gain_meter);
+        const zoneDuration = score.zone_duration ?? null;
+        const noteParts = ["Imported from WHOOP"];
+        if (averageHeartRate !== null) noteParts.push(`average HR ${Math.round(averageHeartRate)} bpm`);
+        if (maxHeartRate !== null) noteParts.push(`max HR ${Math.round(maxHeartRate)} bpm`);
+        if (caloriesKcal !== null) noteParts.push(`about ${caloriesKcal} kcal`);
+        if (strain !== null) noteParts.push(`strain ${strain.toFixed(1)}`);
+        if (percentRecorded !== null) noteParts.push(`${Math.round(percentRecorded)}% recorded`);
+        exerciseRows.push({
+          profile_id: healthProfile.id,
+          record_type: "exercise",
+          recorded_at: new Date(startAt).toISOString(),
+          source: "whoop",
+          client_record_id: await stableWorkoutUuid(String(whoopId)),
+          payload: {
+            detail: sport,
+            duration_minutes: durationMinutes,
+            intensity: strain === null ? null : `WHOOP strain ${strain.toFixed(1)}`,
+            distance_km: distanceKm,
+            notes: noteParts.join(" · "),
+            whoop_workout_id: String(whoopId),
+            average_heart_rate_bpm: averageHeartRate,
+            max_heart_rate_bpm: maxHeartRate,
+            calories_kcal: caloriesKcal,
+            distance_meters: distanceMeters,
+            percent_recorded: percentRecorded,
+            altitude_gain_meters: altitudeGainMeters,
+            zone_duration: zoneDuration,
+            start: startAt,
+            end: endAt,
+          },
+          created_by: authData.user.id,
+        });
+      }
+      for (let i = 0; i < exerciseRows.length; i += 100) {
+        const batch = exerciseRows.slice(i, i + 100);
+        const { error } = await supabase.from("health_records").upsert(batch, { onConflict: "profile_id,client_record_id" });
+        if (error) {
+          console.error("WHOOP exercise import failed", error.code, error.message, error.details);
+          throw new Error("Could not add WHOOP workouts to the Vitalia exercise history.");
+        }
+        importedWorkouts += batch.length;
+      }
+    }
+
     const profileId = profile?.user_id ? String(profile.user_id) : null;
     await supabase.from("whoop_connections").update({
       whoop_user_id: profileId,
@@ -169,7 +254,7 @@ Deno.serve(async (req) => {
       success: true,
       message: "WHOOP data synced. Raw health records remain in the protected database.",
       window_days: 30,
-      counts: { cycles: cycles.length, recoveries: recoveries.length, sleeps: sleeps.length, workouts: workouts.length, saved_records: saved },
+      counts: { cycles: cycles.length, recoveries: recoveries.length, sleeps: sleeps.length, workouts: workouts.length, saved_records: saved, imported_exercises: importedWorkouts },
       profile_available: !!profile,
       body_measurement_available: !!body,
       synced_at: new Date().toISOString(),
