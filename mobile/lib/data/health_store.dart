@@ -88,6 +88,36 @@ class HealthStore {
     );
   }
 
+  /// Imports a previously confirmed reading exactly once using a stable client ID.
+  Future<void> ensureKnownGlucoseReading() async {
+    const clientId = '00000000-0000-4000-8000-000000000350';
+    final existing = await _db!.query(
+      'health_entries',
+      columns: ['id'],
+      where: 'client_record_id = ?',
+      whereArgs: [clientId],
+      limit: 1,
+    );
+    if (existing.isNotEmpty) return;
+    final now = DateTime.now().toUtc().toIso8601String();
+    await _db!.insert('health_entries', {
+      'client_record_id': clientId,
+      'profile_id': null,
+      'type': 'glucose',
+      'recorded_at': DateTime.utc(2026, 12, 13, 10, 20).toIso8601String(),
+      'glucose_mg_dl': 112.0,
+      'timing': 'After meal',
+      'meal': 'Lunch',
+      'minutes_after_meal': 120,
+      'notes': 'Confirmed historical reading; entered during Vitalia setup.',
+      'source': 'manual',
+      'sync_status': 'pending',
+      'sync_error': null,
+      'created_at': now,
+      'updated_at': now,
+    });
+  }
+
   Future<void> addGlucose({
     required double value, required String timing, String? meal,
     int? minutesAfterMeal, required String notes, required DateTime recordedAt,
