@@ -289,11 +289,23 @@ class _WhoopScreenState extends State<_WhoopScreen> {
       ? value.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
       : <Map<String, dynamic>>[];
 
-  String _value(dynamic value, String suffix) =>
-      value == null ? '—' : '$value$suffix';
+  String _value(dynamic value, String suffix) {
+    if (value == null) return '—';
+    if (value is num && value % 1 != 0) return '${value.toStringAsFixed(1)}$suffix';
+    return '$value$suffix';
+  }
 
   Widget _metric(String label, dynamic value, String unit, String note) =>
       _MetricTile(label: label, value: _value(value, unit), detail: note);
+
+  Widget _sectionHeading(String title, String subtitle) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: Theme.of(context).textTheme.titleLarge),
+      const SizedBox(height: 4),
+      Text(subtitle, style: const TextStyle(color: Colors.black54, height: 1.4)),
+    ]),
+  );
 
   Widget _sectionBody(Map<String, dynamic> data) {
     final latest = _map(data['latest']);
@@ -309,28 +321,40 @@ class _WhoopScreenState extends State<_WhoopScreen> {
     switch (section) {
       case 'Recovery':
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Recovery signals', style: Theme.of(context).textTheme.titleLarge),
-          const Text('Compare these measures with your own baseline and how you feel.'),
-          _metric('Recovery score', recovery['recovery'], '%', 'WHOOP estimate of daily recovery.'),
-          _metric('Heart rate variability', recovery['hrv'], ' ms', 'Compare with your personal trend; there is no universal target.'),
+          _sectionHeading('Recovery & health signals', 'Use your own multi-day baseline and how you feel. These wearable estimates are not clinical measurements.'),
+          _metric('Recovery score', recovery['recovery'], '%', 'WHOOP daily recovery estimate.'),
+          _metric('Heart rate variability', recovery['hrv'], ' ms', 'Compare with your personal baseline; there is no universal target.'),
           _metric('Resting heart rate', recovery['rhr'], ' bpm', 'A multi-day pattern is more useful than one reading.'),
+          _metric('Blood oxygen (SpO₂)', recovery['spo2'], '%', 'Wearable-estimated oxygen saturation, when recorded. Not a diagnostic reading.'),
+          _metric('Respiratory rate', recovery['respiratoryRate'], ' rpm', 'Compare with your usual overnight pattern.'),
+          _metric('Skin temperature variation', recovery['skinTemp'], ' °C', 'A change from your baseline, not core body temperature.'),
           _WhoopTrendCard(title: 'Recovery history', records: recoveryTrend, valueKey: 'recovery', unit: '%'),
           _WhoopTrendCard(title: 'HRV history', records: recoveryTrend, valueKey: 'hrv', unit: ' ms'),
           _WhoopTrendCard(title: 'Resting heart rate history', records: recoveryTrend, valueKey: 'rhr', unit: ' bpm'),
         ]);
       case 'Sleep':
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Sleep & consistency', style: Theme.of(context).textTheme.titleLarge),
+          _sectionHeading('Sleep & consistency', 'Explore time asleep, sleep efficiency and sleep stages where WHOOP has supplied them.'),
           _metric('Sleep performance', sleep['performance'], '%', 'Estimated sleep need achieved, not a clinical sleep-quality score.'),
-          _metric('Sleep duration', sleep['durationHours'], ' hours', 'Wearable-estimated time asleep.'),
+          _metric('Time asleep', sleep['durationHours'], ' hours', 'Uses total sleep time, not time spent in bed.'),
+          _metric('Sleep efficiency', sleep['efficiency'], '%', 'WHOOP estimate of time asleep relative to time in bed.'),
+          _metric('Sleep consistency', sleep['consistency'], '%', 'WHOOP estimate of consistency with your sleep schedule.'),
+          _metric('Respiratory rate', sleep['respiratoryRate'], ' rpm', 'Overnight estimate; compare with your personal trend.'),
+          _metric('Awake time', sleep['awakeHours'], ' hours', 'Estimated awake time during the sleep period.'),
+          _metric('Sleep disturbances', sleep['disturbances'], '', 'Count recorded by WHOOP, when available.'),
+          _metric('Light sleep', sleep['lightHours'], ' hours', 'Estimated light-sleep stage duration.'),
+          _metric('Deep sleep', sleep['deepHours'], ' hours', 'Estimated slow-wave sleep duration.'),
+          _metric('REM sleep', sleep['remHours'], ' hours', 'Estimated REM-sleep duration.'),
           _WhoopTrendCard(title: 'Sleep performance history', records: sleepTrend, valueKey: 'performance', unit: '%'),
           _WhoopTrendCard(title: 'Sleep duration history', records: sleepTrend, valueKey: 'durationHours', unit: ' hours'),
-          const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Use sleep duration, consistency, awakenings and daytime alertness together. WHOOP sleep estimates are not a clinical sleep test.'))),
+          const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Wearable sleep stages and awakenings are estimates, not a clinical sleep study. Consider sleep duration, regularity and daytime alertness together.'))),
         ]);
       case 'Activity':
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Strain & workouts', style: Theme.of(context).textTheme.titleLarge),
+          _sectionHeading('Strain & workouts', 'Understand daily cardiovascular load and review the workouts WHOOP has recorded.'),
           _metric('Daily strain', cycle['strain'], '', 'WHOOP cardiovascular-load estimate on its own strain scale.'),
+          _metric('Average heart rate', cycle['averageHeartRate'], ' bpm', 'Average heart rate for the recorded cycle, if supplied.'),
+          _metric('Maximum heart rate', cycle['maxHeartRate'], ' bpm', 'Maximum heart rate for the recorded cycle, if supplied.'),
           _WhoopTrendCard(title: 'Daily strain history', records: cycleTrend, valueKey: 'strain', unit: ''),
           const SizedBox(height: 8),
           Text('Recent workouts', style: Theme.of(context).textTheme.titleMedium),
@@ -341,36 +365,47 @@ class _WhoopScreenState extends State<_WhoopScreen> {
               final date = DateTime.tryParse('${workout['date'] ?? ''}')?.toLocal();
               final title = '${workout['sport'] ?? 'Workout'}';
               final strain = workout['strain'];
+              final duration = workout['durationMinutes'];
+              final averageHr = workout['averageHeartRate'];
+              final maxHr = workout['maxHeartRate'];
+              final details = <String>[
+                if (date != null) DateFormat('EEE, d MMM · h:mm a').format(date),
+                if (duration != null) '${duration} min',
+                if (averageHr != null) 'Avg HR ${averageHr} bpm',
+                if (maxHr != null) 'Max HR ${maxHr} bpm',
+              ];
               return Card(child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.directions_run_outlined)),
                 title: Text(title),
-                subtitle: Text(date == null ? 'Date unavailable' : DateFormat('EEE, d MMM · h:mm a').format(date)),
+                subtitle: Text(details.isEmpty ? 'Workout details unavailable' : details.join(' · ')),
                 trailing: Text(strain == null ? '—' : 'Strain $strain', style: const TextStyle(fontWeight: FontWeight.w600)),
               ));
             }),
         ]);
       case 'Trends':
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('WHOOP trends', style: Theme.of(context).textTheme.titleLarge),
-          const Text('Recent records returned by your connected WHOOP account. These are descriptive trends, not medical thresholds.'),
+          _sectionHeading('Your WHOOP trends', 'Recent records returned by your connected WHOOP account. These are descriptive comparisons, not medical thresholds.'),
           _WhoopTrendCard(title: 'Recovery', records: recoveryTrend, valueKey: 'recovery', unit: '%'),
           _WhoopTrendCard(title: 'HRV', records: recoveryTrend, valueKey: 'hrv', unit: ' ms'),
           _WhoopTrendCard(title: 'Resting heart rate', records: recoveryTrend, valueKey: 'rhr', unit: ' bpm'),
+          _WhoopTrendCard(title: 'SpO₂', records: recoveryTrend, valueKey: 'spo2', unit: '%'),
           _WhoopTrendCard(title: 'Sleep performance', records: sleepTrend, valueKey: 'performance', unit: '%'),
           _WhoopTrendCard(title: 'Sleep duration', records: sleepTrend, valueKey: 'durationHours', unit: ' hours'),
           _WhoopTrendCard(title: 'Daily strain', records: cycleTrend, valueKey: 'strain', unit: ''),
         ]);
       default:
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text('Your latest WHOOP snapshot', style: Theme.of(context).textTheme.titleLarge),
+          _sectionHeading('Your latest WHOOP snapshot', 'A quick view of recovery, sleep and daily load. Tap a section above for more detail.'),
           _metric('Recovery', recovery['recovery'], '%', 'Daily recovery estimate.'),
-          _metric('HRV', recovery['hrv'], ' ms', 'Personal trend matters more than a single number.'),
+          _metric('HRV', recovery['hrv'], ' ms', 'Your personal trend matters more than a single number.'),
           _metric('Resting heart rate', recovery['rhr'], ' bpm', 'Compare with your usual level.'),
+          _metric('Blood oxygen (SpO₂)', recovery['spo2'], '%', 'Wearable estimate, when available.'),
           _metric('Sleep performance', sleep['performance'], '%', 'Estimated sleep need achieved.'),
-          _metric('Sleep duration', sleep['durationHours'], ' hours', 'Wearable estimate of time asleep.'),
+          _metric('Time asleep', sleep['durationHours'], ' hours', 'Total sleep time, not time in bed.'),
+          _metric('Sleep efficiency', sleep['efficiency'], '%', 'Wearable estimate of time asleep relative to time in bed.'),
           _metric('Daily strain', cycle['strain'], '', 'Cardiovascular-load estimate.'),
           Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Your connected data'),
+            const Text('Your connected data', style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 6),
             Text('${data['counts']?['recovery'] ?? 0} recovery · ${data['counts']?['sleep'] ?? 0} sleep · ${data['counts']?['cycles'] ?? 0} cycle · ${data['counts']?['workouts'] ?? 0} workout records'),
             const SizedBox(height: 6),
