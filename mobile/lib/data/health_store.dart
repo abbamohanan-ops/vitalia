@@ -89,7 +89,7 @@ class HealthStore {
   }
 
   Future<void> addGlucose({
-    required double value, required String timing, required String meal,
+    required double value, required String timing, String? meal,
     int? minutesAfterMeal, required String notes, required DateTime recordedAt,
   }) async {
     await _insert({
