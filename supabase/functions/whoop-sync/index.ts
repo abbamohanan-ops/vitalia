@@ -173,11 +173,30 @@ Deno.serve(async (req) => {
     }
     // Mirror WHOOP workouts into the owner's unified health journal. The deterministic
     // UUID derived from the WHOOP workout ID makes every refresh idempotent.
+    // Ensure the owner's private health profile exists before importing workouts.
+    // AuthGate normally creates it on sign-in, but WHOOP refresh can race that
+    // initialization (or run after a profile was not provisioned).
+    const displayName = String(authData.user.user_metadata?.display_name ?? "Abba").trim() || "Abba";
     const { data: healthProfile, error: healthProfileError } = await supabase
-      .from("health_profiles").select("id").eq("owner_user_id", authData.user.id).maybeSingle();
-    if (healthProfileError) throw new Error("Could not find the private Vitalia health profile for WHOOP workout import.");
+      .from("health_profiles")
+      .upsert({
+        owner_user_id: authData.user.id,
+        display_name: displayName,
+        timezone: "Asia/Kolkata",
+      }, { onConflict: "owner_user_id" })
+      .select("id")
+      .single();
+    if (healthProfileError || !healthProfile?.id) {
+      console.error("WHOOP health profile provisioning failed", {
+        code: healthProfileError?.code,
+        message: healthProfileError?.message,
+        details: healthProfileError?.details,
+        hint: healthProfileError?.hint,
+      });
+      throw new Error("Could not prepare the private Vitalia health profile for WHOOP workout import.");
+    }
     let importedWorkouts = 0;
-    if (healthProfile?.id) {
+    if (healthProfile.id) {
       const exerciseRows = [];
       for (const workout of workouts) {
         const whoopId = workout.id ?? workout.workout_id;
