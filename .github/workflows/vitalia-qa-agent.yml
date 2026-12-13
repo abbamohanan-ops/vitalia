@@ -92,7 +92,7 @@ jobs:
               marker = "android {"
               if marker not in source:
                   sys.exit("Could not locate android block in Kotlin Gradle file.")
-              source = source.replace(marker, marker + block, 1)
+              source = source.replace(marker, block + "\n" + marker, 1)
               old = 'signingConfig = signingConfigs.getByName("debug")'
               new = 'signingConfig = signingConfigs.getByName("release")'
               if old not in source:
