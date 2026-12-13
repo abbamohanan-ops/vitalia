@@ -564,6 +564,29 @@ class _WhoopScreenState extends State<_WhoopScreen> {
   }
 }
 
+class _MetricTile extends StatelessWidget {
+  const _MetricTile({required this.label, required this.value, required this.detail});
+  final String label;
+  final String value;
+  final String detail;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w500)),
+          const SizedBox(height: 4),
+          Text(detail, style: const TextStyle(fontSize: 11, color: Colors.black45, height: 1.35)),
+        ])),
+        const SizedBox(width: 12),
+        Text(value, style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700, color: const Color(0xFF345B4B))),
+      ]),
+    ),
+  );
+}
+
 class _WhoopTrendCard extends StatelessWidget {
   const _WhoopTrendCard({required this.title, required this.records, required this.valueKey, required this.unit});
   final String title;
