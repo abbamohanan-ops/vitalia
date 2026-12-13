@@ -63,6 +63,13 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Future<void> refresh() async {
+    if (widget.cloudEnabled && Supabase.instance.client.auth.currentUser != null) {
+      try {
+        await HealthSyncService.instance.restoreFromCloud();
+      } catch (_) {
+        // Keep local history visible if cloud restore is temporarily unavailable.
+      }
+    }
     final rows = await HealthStore.instance.latestEntries(limit: 500);
     if (!mounted) return;
     setState(() { entries = rows; loading = false; });
