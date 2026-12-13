@@ -22,7 +22,7 @@ concurrency:
 
 jobs:
   flutter-quality:
-    name: Flutter analysis, tests and Android build
+    name: Flutter analysis, tests and signed Android build
     runs-on: ubuntu-latest
     steps:
       - name: Check out source
@@ -45,22 +45,116 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --project-name vitalia_mobile --org com.vitalia .
 
-      - name: Build Android debug APK
+      - name: Configure permanent Android signing
+        working-directory: mobile
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required signing secret $name is missing."
+              exit 1
+            fi
+          done
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/vitalia-upload.jks
+          test -s android/app/vitalia-upload.jks
+          {
+            printf 'storePassword=%s\n' "$ANDROID_KEYSTORE_PASSWORD"
+            printf 'keyPassword=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'storeFile=vitalia-upload.jks\n'
+          } > android/key.properties
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+
+          kts = Path("android/app/build.gradle.kts")
+          groovy = Path("android/app/build.gradle")
+          path = kts if kts.exists() else groovy if groovy.exists() else None
+          if path is None:
+              sys.exit("Android app Gradle build file was not generated.")
+          source = path.read_text()
+          if path.suffix == ".kts":
+              imports = "import java.util.Properties\n"
+              if "import java.util.Properties" not in source:
+                  source = imports + source
+              block = """
+              val signingProps = Properties()
+              val signingPropsFile = rootProject.file("key.properties")
+              require(signingPropsFile.exists()) { "Android signing properties are missing" }
+              signingProps.load(signingPropsFile.inputStream())
+              """
+              marker = "android {"
+              if marker not in source:
+                  sys.exit("Could not locate android block in Kotlin Gradle file.")
+              source = source.replace(marker, marker + block, 1)
+              old = 'signingConfig = signingConfigs.getByName("debug")'
+              new = 'signingConfig = signingConfigs.getByName("release")'
+              if old not in source:
+                  sys.exit("Could not find default debug signing assignment to replace.")
+              source = source.replace(old, new, 1)
+              signing = """
+                  create("release") {
+                      keyAlias = signingProps["keyAlias"] as String
+                      keyPassword = signingProps["keyPassword"] as String
+                      storeFile = file(signingProps["storeFile"] as String)
+                      storePassword = signingProps["storePassword"] as String
+                  }
+              """
+              anchor = "    signingConfigs {"
+              if anchor in source:
+                  source = source.replace(anchor, anchor + signing, 1)
+              else:
+                  source = source.replace("android {", "android {\n    signingConfigs {" + signing + "\n    }", 1)
+          else:
+              if "import java.util.Properties" not in source:
+                  source = "import java.util.Properties\n\n" + source
+              block = """
+              def signingProps = new Properties()
+              def signingPropsFile = rootProject.file('key.properties')
+              if (!signingPropsFile.exists()) throw new GradleException('Android signing properties are missing')
+              signingProps.load(new FileInputStream(signingPropsFile))
+              """
+              source = source.replace("android {", "android {" + block, 1)
+              old = "signingConfig signingConfigs.debug"
+              if old not in source:
+                  sys.exit("Could not find default debug signing assignment to replace.")
+              source = source.replace(old, "signingConfig signingConfigs.release", 1)
+              signing = """
+                  release {
+                      keyAlias signingProps['keyAlias']
+                      keyPassword signingProps['keyPassword']
+                      storeFile file(signingProps['storeFile'])
+                      storePassword signingProps['storePassword']
+                  }
+              """
+              source = source.replace("    signingConfigs {", "    signingConfigs {" + signing, 1)
+          path.write_text(source)
+          print(f"Configured permanent signing in {path}")
+          PY
+
+      - name: Build signed Android release APK
         working-directory: mobile
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY || secrets.SUPABASE_PUBLISHABLE_KEY }}
         shell: bash
         run: |
+          set -euo pipefail
           for attempt in 1 2 3; do
-            echo "Android build attempt ${attempt} of 3"
-            if flutter build apk --debug --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
-              test -s build/app/outputs/flutter-apk/app-debug.apk
-              echo "APK verified at build/app/outputs/flutter-apk/app-debug.apk"
+            echo "Signed Android release build attempt ${attempt} of 3"
+            if flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
+              test -s build/app/outputs/flutter-apk/app-release.apk
+              echo "Signed APK verified."
               exit 0
             else
               status=$?
-              echo "Android build failed with exit code $status"
+              echo "Android release build failed with exit code $status"
             fi
             if [ "$attempt" -lt 3 ]; then
               echo "Waiting 30 seconds before retry..."
@@ -69,30 +163,32 @@ jobs:
               exit "$status"
             fi
           done
-      - name: Upload debug APK for QA
+
+      - name: Upload signed APK for QA
         if: success()
         uses: actions/upload-artifact@v4
         with:
-          name: vitalia-android-debug
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          name: vitalia-android-signed
+          path: mobile/build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
 
-      - name: Distribute APK through Firebase App Distribution
+      - name: Distribute signed APK through Firebase App Distribution
         if: success()
         env:
           FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
           FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON }}
           FIREBASE_TESTER_GROUP: ${{ vars.FIREBASE_TESTER_GROUP || 'vitalia-testers' }}
         run: |
+          set -euo pipefail
           if [ -z "$FIREBASE_APP_ID" ] || [ -z "$FIREBASE_SERVICE_ACCOUNT_JSON" ]; then
-            echo "Firebase distribution is not configured yet; keeping the GitHub APK artifact."
+            echo "Firebase distribution is not configured; signed APK remains available as a GitHub artifact."
             exit 0
           fi
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT_JSON" > "$RUNNER_TEMP/firebase-service-account.json"
           echo "GOOGLE_APPLICATION_CREDENTIALS=$RUNNER_TEMP/firebase-service-account.json" >> "$GITHUB_ENV"
           export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/firebase-service-account.json"
           npm install --global firebase-tools
-          firebase appdistribution:distribute mobile/build/app/outputs/flutter-apk/app-debug.apk \
+          firebase appdistribution:distribute mobile/build/app/outputs/flutter-apk/app-release.apk \
             --app "$FIREBASE_APP_ID" \
             --groups "$FIREBASE_TESTER_GROUP" \
-            --release-notes "Vitalia Android QA build from commit $GITHUB_SHA"
+            --release-notes "Vitalia signed Android build from commit $GITHUB_SHA"
