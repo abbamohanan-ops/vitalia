@@ -637,6 +637,7 @@ class _EntrySheetState extends State<EntrySheet> {
   String meal = 'Breakfast';
   String timing = 'Fasting';
   String interval = '120';
+  DateTime recordedAt = DateTime.now();
   bool saving = false;
 
   bool get isGlucose => widget.type == 'glucose';
@@ -667,11 +668,28 @@ class _EntrySheetState extends State<EntrySheet> {
     return null;
   }
 
+  Future<void> chooseRecordedAt() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: recordedAt,
+      firstDate: DateTime(2000),
+      lastDate: DateTime.now().add(const Duration(days: 1)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(recordedAt),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      recordedAt = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    });
+  }
+
   Future<void> save() async {
     if (!formKey.currentState!.validate()) return;
     setState(() => saving = true);
-    // Capture the timestamp at the moment the user saves the reading.
-    final capturedAt = DateTime.now().toUtc();
+    final capturedAt = recordedAt.toUtc();
     if (isGlucose) {
       await HealthStore.instance.addGlucose(
         value: double.parse(glucose.text), timing: timing,
@@ -717,7 +735,12 @@ class _EntrySheetState extends State<EntrySheet> {
           const SizedBox(height: 18),
           Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : isMeal ? 'Log a meal' : isExercise ? 'Log activity' : isSymptom ? 'Record a symptom' : isLabResult ? 'Add lab result' : isNote ? 'Add health note' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
-          Text('Recorded automatically: ${DateFormat('d MMM yyyy, h:mm a').format(DateTime.now())}', style: const TextStyle(color: Colors.black54, fontSize: 12)),
+          OutlinedButton.icon(
+            onPressed: chooseRecordedAt,
+            icon: const Icon(Icons.calendar_month_outlined),
+            label: Text('Date & time: ${DateFormat('d MMM yyyy, h:mm a').format(recordedAt)}'),
+          ),
+          const Text('Defaults to now. Change this if you are entering an earlier reading or event.', style: TextStyle(color: Colors.black54, fontSize: 12)),
           const SizedBox(height: 18),
           if (isMeal || isSymptom || isNote) ...[
             _field(isMeal ? 'What did you eat?' : isSymptom ? 'What are you experiencing?' : 'Note', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please add a description' : null),
