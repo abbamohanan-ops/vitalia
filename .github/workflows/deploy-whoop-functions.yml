@@ -1,6 +1,11 @@
 name: Deploy Vitalia WHOOP functions
 
 on:
+  push:
+    paths:
+      - "supabase/functions/whoop-sync/**"
+      - "supabase/functions/whoop-dashboard/**"
+      - ".github/workflows/deploy-whoop-functions.yml"
   workflow_dispatch:
 
 permissions:
