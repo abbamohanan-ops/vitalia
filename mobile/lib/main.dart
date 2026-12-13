@@ -412,6 +412,7 @@ class _WhoopScreenState extends State<_WhoopScreen> {
     if (!AppConfig.hasSupabase || Supabase.instance.client.auth.currentUser == null) {
       throw StateError('Sign in to Vitalia to view WHOOP data.');
     }
+    await Supabase.instance.client.functions.invoke('whoop-sync', method: HttpMethod.post);
     final response = await Supabase.instance.client.functions.invoke('whoop-dashboard');
     return response.data;
   }
