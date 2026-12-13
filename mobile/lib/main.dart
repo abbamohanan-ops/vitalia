@@ -204,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? const _NutritionScreen() : selectedTab == 3 ? const _ActivityScreen() : const _WhoopScreen(),
+      ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? _LoggingScreen(onAdd: addEntry, entries: entries) : selectedTab == 3 ? const _NutritionScreen() : selectedTab == 4 ? const _ActivityScreen() : const _WhoopScreen(),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (i) => setState(() => selectedTab = i),
@@ -214,6 +214,7 @@ class _HomeScreenState extends State<HomeScreen> {
         destinations: const [
           NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home_rounded), label: 'Home'),
           NavigationDestination(icon: Icon(Icons.monitor_heart_outlined), selectedIcon: Icon(Icons.monitor_heart), label: 'Health'),
+          NavigationDestination(icon: Icon(Icons.add_circle_outline), selectedIcon: Icon(Icons.add_circle), label: 'Log'),
           NavigationDestination(icon: Icon(Icons.restaurant_menu_outlined), selectedIcon: Icon(Icons.restaurant_menu), label: 'Nutrition'),
           NavigationDestination(icon: Icon(Icons.directions_run_outlined), selectedIcon: Icon(Icons.directions_run), label: 'Activity'),
           NavigationDestination(icon: Icon(Icons.watch_outlined), selectedIcon: Icon(Icons.watch), label: 'WHOOP'),
@@ -318,6 +319,48 @@ class _HistoryScreen extends StatelessWidget {
  final List<Map<String,Object?>> entries; final bool loading; final Future<void> Function() onRefresh;
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Health history')),body:RefreshIndicator(onRefresh:onRefresh,child:loading?const Center(child:CircularProgressIndicator()):entries.isEmpty?ListView(children:const [Padding(padding:EdgeInsets.all(24),child:Text('Your saved health records will appear here.'))]):ListView(padding:const EdgeInsets.all(16),children:entries.map((e)=>_EntryTile(entry:e)).toList())));
 }
+
+class _LoggingScreen extends StatelessWidget {
+  const _LoggingScreen({required this.onAdd, required this.entries});
+  final Future<void> Function(String) onAdd;
+  final List<Map<String, Object?>> entries;
+
+  @override
+  Widget build(BuildContext context) {
+    final actions = [
+      ('Blood glucose', 'glucose', Icons.bloodtype_outlined, 'Fasting, before or after meals'),
+      ('Blood pressure', 'blood_pressure', Icons.favorite_border, 'Systolic, diastolic and optional pulse'),
+      ('Weight', 'weight', Icons.monitor_weight_outlined, 'Track weight over time'),
+      ('Other health metric', 'vital_metric', Icons.health_and_safety_outlined, 'Temperature, oxygen, pulse and more'),
+      ('Meal / food', 'meal', Icons.restaurant_outlined, 'Log food and quantity'),
+      ('Exercise', 'exercise', Icons.directions_run_outlined, 'Activity, duration and intensity'),
+      ('Symptoms', 'symptom', Icons.note_alt_outlined, 'Record how you are feeling'),
+      ('Lab result', 'lab_result', Icons.biotech_outlined, 'Add a test result'),
+      ('Health note', 'note', Icons.edit_note_outlined, 'Anything else to remember'),
+    ];
+    return Scaffold(
+      appBar: AppBar(title: const Text('Health logging')),
+      body: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+        Text('Record your day', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 5),
+        const Text('Each entry is saved on this device first and can sync to your private health history.', style: TextStyle(color: Colors.black54)),
+        const SizedBox(height: 18),
+        ...actions.map((a) => Card(child: ListTile(
+          leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(a.$3, color: const Color(0xFF547665))),
+          title: Text(a.$1, style: const TextStyle(fontWeight: FontWeight.w600)),
+          subtitle: Text(a.$4),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => onAdd(a.$2),
+        ))),
+        const SizedBox(height: 16),
+        Text('Recent logs · ${entries.length}', style: Theme.of(context).textTheme.titleMedium),
+        const SizedBox(height: 8),
+        ...entries.take(8).map((entry) => _EntryTile(entry: entry)),
+      ]),
+    );
+  }
+}
+
 class _NutritionScreen extends StatelessWidget {
  const _NutritionScreen();
  @override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('Nutrition')),body:ListView(padding:const EdgeInsets.all(18),children:[
@@ -979,6 +1022,13 @@ class _EntrySheetState extends State<EntrySheet> {
   final labUnit = TextEditingController();
   final labRange = TextEditingController();
   final labStatus = TextEditingController();
+  final quantity = TextEditingController();
+  final metricName = TextEditingController();
+  final metricValue = TextEditingController();
+  final metricUnit = TextEditingController();
+  final intensity = TextEditingController();
+  final distance = TextEditingController();
+  String quantityUnit = 'g';
   String meal = 'Breakfast';
   String timing = 'Fasting';
   String interval = '120';
@@ -991,12 +1041,14 @@ class _EntrySheetState extends State<EntrySheet> {
   bool get isExercise => widget.type == 'exercise';
   bool get isSymptom => widget.type == 'symptom';
   bool get isLabResult => widget.type == 'lab_result';
+  bool get isVitalMetric => widget.type == 'vital_metric';
   bool get isNote => widget.type == 'note';
 
   @override
   void dispose() {
     glucose.dispose(); systolic.dispose(); diastolic.dispose(); pulse.dispose(); weight.dispose(); notes.dispose(); detail.dispose(); duration.dispose();
     labTestName.dispose(); labValue.dispose(); labUnit.dispose(); labRange.dispose(); labStatus.dispose();
+    quantity.dispose(); metricName.dispose(); metricValue.dispose(); metricUnit.dispose(); intensity.dispose(); distance.dispose();
     super.dispose();
   }
 
@@ -1045,13 +1097,15 @@ class _EntrySheetState extends State<EntrySheet> {
     } else if (isWeight) {
       await HealthStore.instance.addWeight(value: double.parse(weight.text), notes: notes.text.trim(), recordedAt: capturedAt);
     } else if (isMeal) {
-      await HealthStore.instance.addMeal(detail: detail.text.trim(), notes: notes.text.trim(), recordedAt: capturedAt);
+      await HealthStore.instance.addMeal(detail: detail.text.trim(), quantity: double.parse(quantity.text), quantityUnit: quantityUnit, meal: meal, notes: notes.text.trim(), recordedAt: capturedAt);
     } else if (isExercise) {
-      await HealthStore.instance.addExercise(detail: detail.text.trim(), durationMinutes: int.parse(duration.text), notes: notes.text.trim(), recordedAt: capturedAt);
+      await HealthStore.instance.addExercise(detail: detail.text.trim(), durationMinutes: int.parse(duration.text), intensity: intensity.text.trim(), distanceKm: double.tryParse(distance.text), notes: notes.text.trim(), recordedAt: capturedAt);
     } else if (isSymptom) {
       await HealthStore.instance.addSymptom(detail: detail.text.trim(), notes: notes.text.trim(), recordedAt: capturedAt);
     } else if (isNote) {
       await HealthStore.instance.addNote(detail: detail.text.trim(), notes: notes.text.trim(), recordedAt: capturedAt);
+    } else if (isVitalMetric) {
+      await HealthStore.instance.addVitalMetric(name: metricName.text.trim(), value: double.parse(metricValue.text), unit: metricUnit.text.trim(), notes: notes.text.trim(), recordedAt: capturedAt);
     } else if (isLabResult) {
       await HealthStore.instance.addLabResult(
         testName: labTestName.text.trim(), value: labValue.text.trim(),
@@ -1078,7 +1132,7 @@ class _EntrySheetState extends State<EntrySheet> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
           Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: Colors.black26, borderRadius: BorderRadius.circular(8)))),
           const SizedBox(height: 18),
-          Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : isMeal ? 'Log a meal' : isExercise ? 'Log activity' : isSymptom ? 'Record a symptom' : isLabResult ? 'Add lab result' : isNote ? 'Add health note' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
+          Text(isGlucose ? 'Add glucose reading' : isWeight ? 'Add weight' : isMeal ? 'Log a meal' : isExercise ? 'Log activity' : isSymptom ? 'Record a symptom' : isLabResult ? 'Add lab result' : isVitalMetric ? 'Add health metric' : isNote ? 'Add health note' : 'Add blood pressure', style: Theme.of(context).textTheme.headlineSmall),
           const SizedBox(height: 6),
           OutlinedButton.icon(
             onPressed: chooseRecordedAt,
@@ -1087,8 +1141,16 @@ class _EntrySheetState extends State<EntrySheet> {
           ),
           const Text('Defaults to now. Change this if you are entering an earlier reading or event.', style: TextStyle(color: Colors.black54, fontSize: 12)),
           const SizedBox(height: 18),
-          if (isMeal || isSymptom || isNote) ...[
-            _field(isMeal ? 'What did you eat?' : isSymptom ? 'What are you experiencing?' : 'Note', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please add a description' : null),
+          if (isMeal) ...[
+            _field('Food / drink item', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the food or drink' : null),
+            const SizedBox(height: 12),
+            _field('Quantity', quantity, validator: positiveNumber, decimal: true),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(value: quantityUnit, decoration: const InputDecoration(labelText: 'Unit'), items: ['g','ml','piece','serving','cup','tbsp','tsp'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => quantityUnit = v ?? 'g')),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(value: meal, decoration: const InputDecoration(labelText: 'Meal'), items: ['Breakfast','Mid-morning','Lunch','Evening snack','Dinner','Other'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(), onChanged: (v) => setState(() => meal = v ?? 'Other')),
+          ] else if (isSymptom || isNote) ...[
+            _field(isSymptom ? 'What are you experiencing?' : 'Note', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please add a description' : null),
           ] else if (isLabResult) ...[
             _field('Test name (e.g. HbA1c)', labTestName, validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the test name' : null),
             const SizedBox(height: 12),
@@ -1103,6 +1165,16 @@ class _EntrySheetState extends State<EntrySheet> {
             _field('Activity (e.g. walking, cycling)', detail, validator: (v) => (v == null || v.trim().isEmpty) ? 'Please enter an activity' : null),
             const SizedBox(height: 12),
             _field('Duration (minutes)', duration, validator: positiveInteger),
+            const SizedBox(height: 12),
+            _field('Intensity (optional: easy, moderate, hard)', intensity),
+            const SizedBox(height: 12),
+            _field('Distance in km (optional)', distance, validator: (v) => positiveNumber(v, optional: true), decimal: true),
+           ] else if (isVitalMetric) ...[
+            _field('Metric (e.g. temperature, oxygen saturation, pulse)', metricName, validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the metric name' : null),
+            const SizedBox(height: 12),
+            _field('Value', metricValue, validator: positiveNumber, decimal: true),
+            const SizedBox(height: 12),
+            _field('Unit (e.g. °C, %, bpm)', metricUnit, validator: (v) => (v == null || v.trim().isEmpty) ? 'Enter the unit' : null),
           ] else if (isWeight) ...[
             _field('Weight (kg)', weight, validator: positiveNumber, decimal: true),
           ] else if (isGlucose) ...[
@@ -1127,7 +1199,7 @@ class _EntrySheetState extends State<EntrySheet> {
           const SizedBox(height: 12),
           TextFormField(controller: notes, maxLines: 2, decoration: const InputDecoration(labelText: 'Notes (optional)')),
           const SizedBox(height: 18),
-          SizedBox(width: double.infinity, child: FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving…' : (isMeal || isExercise || isSymptom || isNote || isLabResult) ? 'Save entry' : 'Save reading'))),
+          SizedBox(width: double.infinity, child: FilledButton(onPressed: saving ? null : save, child: Text(saving ? 'Saving…' : (isMeal || isExercise || isSymptom || isNote || isLabResult || isVitalMetric) ? 'Save entry' : 'Save reading'))),
         ]),
       )),
     );
