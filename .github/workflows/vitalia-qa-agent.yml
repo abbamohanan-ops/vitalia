@@ -45,6 +45,28 @@ jobs:
         working-directory: mobile
         run: flutter create --platforms=android --project-name vitalia_mobile --org com.vitalia .
 
+      - name: Ensure Android release has internet permission
+        working-directory: mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import sys
+
+          manifest = Path("android/app/src/main/AndroidManifest.xml")
+          if not manifest.exists():
+              sys.exit("Android manifest was not generated.")
+          source = manifest.read_text()
+          permission = '<uses-permission android:name="android.permission.INTERNET"/>'
+          if "android.permission.INTERNET" not in source:
+              if "<application" not in source:
+                  sys.exit("Could not find application tag in Android manifest.")
+              source = source.replace("<application", permission + "\\n    <application", 1)
+              manifest.write_text(source)
+          print("Verified INTERNET permission in the main (release) Android manifest.")
+          PY
+
       - name: Configure permanent Android signing
         working-directory: mobile
         env:
