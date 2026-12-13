@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
   "Access-Control-Allow-Origin": "https://abbamohanan-ops.github.io",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-vitalia-sync-secret",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
@@ -71,22 +71,22 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "Use POST to sync WHOOP data." }, 405);
 
-  const expected = Deno.env.get("WHOOP_SYNC_SECRET");
-  const supplied = req.headers.get("x-vitalia-sync-secret");
-  if (!expected || !supplied) {
-    return json({ error: "Vitalia sync is not configured or access was denied." }, 401);
-  }
-  const enc = new TextEncoder();
-  const a = await crypto.subtle.digest("SHA-256", enc.encode(supplied));
-  const b = await crypto.subtle.digest("SHA-256", enc.encode(expected));
-  const aa = new Uint8Array(a), bb = new Uint8Array(b);
-  let diff = 0;
-  for (let i = 0; i < aa.length; i++) diff |= aa[i] ^ bb[i];
-  if (diff !== 0) return json({ error: "Access denied." }, 401);
-
+  const authorization = req.headers.get("Authorization");
   const supabaseUrl = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!supabaseUrl || !serviceKey) return json({ error: "Server configuration is incomplete." }, 500);
+  const owner = Deno.env.get("WHOOP_OWNER_EMAIL")?.trim().toLowerCase();
+  if (!authorization?.startsWith("Bearer ") || !supabaseUrl || !anonKey || !serviceKey || !owner) {
+    return json({ error: "Sign in to Vitalia first. WHOOP sync is not configured." }, 401);
+  }
+  const authClient = createClient(supabaseUrl, anonKey, {
+    auth: { persistSession: false },
+    global: { headers: { Authorization: authorization } },
+  });
+  const { data: authData, error: authError } = await authClient.auth.getUser();
+  if (authError || !authData.user?.email || authData.user.email.trim().toLowerCase() !== owner) {
+    return json({ error: "This account is not authorised to sync WHOOP data." }, 403);
+  }
   const supabase = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
   const { data: connection, error: connectionError } = await supabase
     .from("whoop_connections").select("*").eq("id", 1).maybeSingle();
