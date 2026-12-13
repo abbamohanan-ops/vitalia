@@ -257,13 +257,13 @@ class _WhoopScreen extends StatelessWidget {
  final latest=data['latest'] as Map? ?? {}; final recovery=latest['recovery'] as Map? ?? {}; final sleep=latest['sleep'] as Map? ?? {}; final cycle=latest['cycle'] as Map? ?? {};
  return ListView(padding:const EdgeInsets.all(18),children:[
  Text('Your latest WHOOP snapshot',style:Theme.of(context).textTheme.headlineSmall),
- _MetricTile(label:'Recovery',value:recovery['recovery']==null?'—':'${'${'}recovery['recovery']}%',detail:'WHOOP estimate; compare with your baseline.'),
- _MetricTile(label:'HRV',value:recovery['hrv']==null?'—':'${'${'}recovery['hrv']} ms',detail:'Personal trend matters more than a single number.'),
- _MetricTile(label:'Resting heart rate',value:recovery['rhr']==null?'—':'${'${'}recovery['rhr']} bpm',detail:'Compare with your usual level.'),
- _MetricTile(label:'Sleep performance',value:sleep['performance']==null?'—':'${'${'}sleep['performance']}%',detail:'Estimated sleep need achieved.'),
- _MetricTile(label:'Sleep duration',value:sleep['durationHours']==null?'—':'${'${'}sleep['durationHours']} hours',detail:'Wearable estimate, not a clinical sleep test.'),
+ _MetricTile(label:'Recovery',value:recovery['recovery']==null?'—':'${recovery["recovery"]}%',detail:'WHOOP estimate; compare with your baseline.'),
+ _MetricTile(label:'HRV',value:recovery['hrv']==null?'—':'${recovery["hrv"]} ms',detail:'Personal trend matters more than a single number.'),
+ _MetricTile(label:'Resting heart rate',value:recovery['rhr']==null?'—':'${recovery["rhr"]} bpm',detail:'Compare with your usual level.'),
+ _MetricTile(label:'Sleep performance',value:sleep['performance']==null?'—':'${sleep["performance"]}%',detail:'Estimated sleep need achieved.'),
+ _MetricTile(label:'Sleep duration',value:sleep['durationHours']==null?'—':'${sleep["durationHours"]} hours',detail:'Wearable estimate, not a clinical sleep test.'),
  _MetricTile(label:'Daily strain',value:cycle['strain']?.toString()??'—',detail:'WHOOP cardiovascular-load estimate.'),
- Text('Synced: ${'${'}data['syncedAt']??'not available'}',style:const TextStyle(fontSize:12,color:Colors.black54)),
+ Text('Synced: ${data["syncedAt"] ?? "not available"}',style:const TextStyle(fontSize:12,color:Colors.black54)),
  const Text('Wearable metrics are estimates and are not medical diagnoses.',style:TextStyle(fontSize:12,color:Colors.black54)),
  ]);
  }));
