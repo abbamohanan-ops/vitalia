@@ -160,6 +160,16 @@ jobs:
           print(f"Configured permanent signing in {path}")
           PY
 
+      - name: Prepare Gradle dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: vitalia-gradle-${{ runner.os }}-${{ hashFiles('mobile/android/**/*.gradle*', 'mobile/android/gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: |
+            vitalia-gradle-${{ runner.os }}-
+
       - name: Build signed Android release APK
         working-directory: mobile
         env:
@@ -168,8 +178,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for attempt in 1 2 3; do
-            echo "Signed Android release build attempt ${attempt} of 3"
+          for attempt in 1 2 3 4 5; do
+            echo "Signed Android release build attempt ${attempt} of 5"
             if flutter build apk --release --dart-define=SUPABASE_URL="$SUPABASE_URL" --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"; then
               test -s build/app/outputs/flutter-apk/app-release.apk
               echo "Signed APK verified."
@@ -178,9 +188,10 @@ jobs:
               status=$?
               echo "Android release build failed with exit code $status"
             fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Waiting 30 seconds before retry..."
-              sleep 30
+            if [ "$attempt" -lt 5 ]; then
+              delay=$((30 * attempt))
+              echo "Waiting ${delay} seconds before retry..."
+              sleep "$delay"
             else
               exit "$status"
             fi
