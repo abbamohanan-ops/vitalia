@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await HealthStore.instance.open();
+  await HealthStore.instance.ensureKnownGlucoseReading();
   if (AppConfig.hasSupabase) {
     await Supabase.initialize(url: AppConfig.supabaseUrl, anonKey: AppConfig.supabaseAnonKey);
   }
