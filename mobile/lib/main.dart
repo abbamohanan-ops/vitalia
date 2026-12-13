@@ -253,34 +253,224 @@ class _PlanCard extends StatelessWidget {
  ...items.map((item)=>Padding(padding:const EdgeInsets.only(bottom:6),child:Row(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('•  '),Expanded(child:Text(item))]))),
  ])));
 }
-class _WhoopScreen extends StatelessWidget {
- const _WhoopScreen();
- @override Widget build(BuildContext context){
- if(!AppConfig.hasSupabase||Supabase.instance.client.auth.currentUser==null)return Scaffold(appBar:AppBar(title:const Text('WHOOP')),body:const Center(child:Text('Sign in to Vitalia to view WHOOP data.')));
- return Scaffold(appBar:AppBar(title:const Text('WHOOP recovery & sleep')),body:FutureBuilder(future:Supabase.instance.client.functions.invoke('whoop-dashboard'),builder:(context,snapshot){
- if(snapshot.connectionState==ConnectionState.waiting)return const Center(child:CircularProgressIndicator());
- if(snapshot.hasError)return Center(child:Text('WHOOP data could not be loaded: WHOOP data is temporarily unavailable'));
- final data=snapshot.data?.data;
- if(data is! Map||data['success']!=true)return const Center(child:Text('No authorised WHOOP data is available. Check the WHOOP connection and sync.'));
- final latest=data['latest'] as Map? ?? {}; final recovery=latest['recovery'] as Map? ?? {}; final sleep=latest['sleep'] as Map? ?? {}; final cycle=latest['cycle'] as Map? ?? {};
- return ListView(padding:const EdgeInsets.all(18),children:[
- Text('Your latest WHOOP snapshot',style:Theme.of(context).textTheme.headlineSmall),
- _MetricTile(label:'Recovery',value:recovery['recovery']==null?'—':'${recovery["recovery"]}%',detail:'WHOOP estimate; compare with your baseline.'),
- _MetricTile(label:'HRV',value:recovery['hrv']==null?'—':'${recovery["hrv"]} ms',detail:'Personal trend matters more than a single number.'),
- _MetricTile(label:'Resting heart rate',value:recovery['rhr']==null?'—':'${recovery["rhr"]} bpm',detail:'Compare with your usual level.'),
- _MetricTile(label:'Sleep performance',value:sleep['performance']==null?'—':'${sleep["performance"]}%',detail:'Estimated sleep need achieved.'),
- _MetricTile(label:'Sleep duration',value:sleep['durationHours']==null?'—':'${sleep["durationHours"]} hours',detail:'Wearable estimate, not a clinical sleep test.'),
- _MetricTile(label:'Daily strain',value:cycle['strain']?.toString()??'—',detail:'WHOOP cardiovascular-load estimate.'),
- Text('Synced: ${data["syncedAt"] ?? "not available"}',style:const TextStyle(fontSize:12,color:Colors.black54)),
- const Text('Wearable metrics are estimates and are not medical diagnoses.',style:TextStyle(fontSize:12,color:Colors.black54)),
- ]);
- }));
- }
+class _WhoopScreen extends StatefulWidget {
+  const _WhoopScreen();
+  @override
+  State<_WhoopScreen> createState() => _WhoopScreenState();
 }
-class _MetricTile extends StatelessWidget {
- const _MetricTile({required this.label,required this.value,required this.detail});
- final String label,value,detail;
- @override Widget build(BuildContext context)=>Card(child:ListTile(title:Text(label),trailing:Text(value,style:const TextStyle(fontWeight:FontWeight.bold,fontSize:17)),subtitle:Text(detail)));
+
+class _WhoopScreenState extends State<_WhoopScreen> {
+  late Future<dynamic> dashboard;
+  String section = 'Overview';
+
+  @override
+  void initState() {
+    super.initState();
+    dashboard = _load();
+  }
+
+  Future<dynamic> _load() async {
+    if (!AppConfig.hasSupabase || Supabase.instance.client.auth.currentUser == null) {
+      throw StateError('Sign in to Vitalia to view WHOOP data.');
+    }
+    final response = await Supabase.instance.client.functions.invoke('whoop-dashboard');
+    return response.data;
+  }
+
+  Future<void> _refresh() async {
+    setState(() => dashboard = _load());
+    try { await dashboard; } catch (_) {}
+  }
+
+  Map<String, dynamic> _map(dynamic value) =>
+      value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+
+  List<Map<String, dynamic>> _list(dynamic value) => value is List
+      ? value.whereType<Map>().map((item) => Map<String, dynamic>.from(item)).toList()
+      : <Map<String, dynamic>>[];
+
+  String _value(dynamic value, String suffix) =>
+      value == null ? '—' : '$value$suffix';
+
+  Widget _metric(String label, dynamic value, String unit, String note) =>
+      _MetricTile(label: label, value: _value(value, unit), detail: note);
+
+  Widget _sectionBody(Map<String, dynamic> data) {
+    final latest = _map(data['latest']);
+    final recovery = _map(latest['recovery']);
+    final sleep = _map(latest['sleep']);
+    final cycle = _map(latest['cycle']);
+    final trends = _map(data['trends']);
+    final recoveryTrend = _list(trends['recovery']);
+    final sleepTrend = _list(trends['sleep']);
+    final cycleTrend = _list(trends['cycles']);
+    final workouts = _list(data['workouts']);
+
+    switch (section) {
+      case 'Recovery':
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Recovery signals', style: Theme.of(context).textTheme.titleLarge),
+          const Text('Compare these measures with your own baseline and how you feel.'),
+          _metric('Recovery score', recovery['recovery'], '%', 'WHOOP estimate of daily recovery.'),
+          _metric('Heart rate variability', recovery['hrv'], ' ms', 'Compare with your personal trend; there is no universal target.'),
+          _metric('Resting heart rate', recovery['rhr'], ' bpm', 'A multi-day pattern is more useful than one reading.'),
+          _WhoopTrendCard(title: 'Recovery history', records: recoveryTrend, valueKey: 'recovery', unit: '%'),
+          _WhoopTrendCard(title: 'HRV history', records: recoveryTrend, valueKey: 'hrv', unit: ' ms'),
+          _WhoopTrendCard(title: 'Resting heart rate history', records: recoveryTrend, valueKey: 'rhr', unit: ' bpm'),
+        ]);
+      case 'Sleep':
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Sleep & consistency', style: Theme.of(context).textTheme.titleLarge),
+          _metric('Sleep performance', sleep['performance'], '%', 'Estimated sleep need achieved, not a clinical sleep-quality score.'),
+          _metric('Sleep duration', sleep['durationHours'], ' hours', 'Wearable-estimated time asleep.'),
+          _WhoopTrendCard(title: 'Sleep performance history', records: sleepTrend, valueKey: 'performance', unit: '%'),
+          _WhoopTrendCard(title: 'Sleep duration history', records: sleepTrend, valueKey: 'durationHours', unit: ' hours'),
+          const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('Use sleep duration, consistency, awakenings and daytime alertness together. WHOOP sleep estimates are not a clinical sleep test.'))),
+        ]);
+      case 'Activity':
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Strain & workouts', style: Theme.of(context).textTheme.titleLarge),
+          _metric('Daily strain', cycle['strain'], '', 'WHOOP cardiovascular-load estimate on its own strain scale.'),
+          _WhoopTrendCard(title: 'Daily strain history', records: cycleTrend, valueKey: 'strain', unit: ''),
+          const SizedBox(height: 8),
+          Text('Recent workouts', style: Theme.of(context).textTheme.titleMedium),
+          if (workouts.isEmpty)
+            const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('No workout records were returned in the latest sync.')))
+          else
+            ...workouts.map((workout) {
+              final date = DateTime.tryParse('${workout['date'] ?? ''}')?.toLocal();
+              final title = '${workout['sport'] ?? 'Workout'}';
+              final strain = workout['strain'];
+              return Card(child: ListTile(
+                leading: const CircleAvatar(child: Icon(Icons.directions_run_outlined)),
+                title: Text(title),
+                subtitle: Text(date == null ? 'Date unavailable' : DateFormat('EEE, d MMM · h:mm a').format(date)),
+                trailing: Text(strain == null ? '—' : 'Strain $strain', style: const TextStyle(fontWeight: FontWeight.w600)),
+              ));
+            }),
+        ]);
+      case 'Trends':
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('WHOOP trends', style: Theme.of(context).textTheme.titleLarge),
+          const Text('Recent records returned by your connected WHOOP account. These are descriptive trends, not medical thresholds.'),
+          _WhoopTrendCard(title: 'Recovery', records: recoveryTrend, valueKey: 'recovery', unit: '%'),
+          _WhoopTrendCard(title: 'HRV', records: recoveryTrend, valueKey: 'hrv', unit: ' ms'),
+          _WhoopTrendCard(title: 'Resting heart rate', records: recoveryTrend, valueKey: 'rhr', unit: ' bpm'),
+          _WhoopTrendCard(title: 'Sleep performance', records: sleepTrend, valueKey: 'performance', unit: '%'),
+          _WhoopTrendCard(title: 'Sleep duration', records: sleepTrend, valueKey: 'durationHours', unit: ' hours'),
+          _WhoopTrendCard(title: 'Daily strain', records: cycleTrend, valueKey: 'strain', unit: ''),
+        ]);
+      default:
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Your latest WHOOP snapshot', style: Theme.of(context).textTheme.titleLarge),
+          _metric('Recovery', recovery['recovery'], '%', 'Daily recovery estimate.'),
+          _metric('HRV', recovery['hrv'], ' ms', 'Personal trend matters more than a single number.'),
+          _metric('Resting heart rate', recovery['rhr'], ' bpm', 'Compare with your usual level.'),
+          _metric('Sleep performance', sleep['performance'], '%', 'Estimated sleep need achieved.'),
+          _metric('Sleep duration', sleep['durationHours'], ' hours', 'Wearable estimate of time asleep.'),
+          _metric('Daily strain', cycle['strain'], '', 'Cardiovascular-load estimate.'),
+          Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Your connected data'),
+            const SizedBox(height: 6),
+            Text('${data['counts']?['recovery'] ?? 0} recovery · ${data['counts']?['sleep'] ?? 0} sleep · ${data['counts']?['cycles'] ?? 0} cycle · ${data['counts']?['workouts'] ?? 0} workout records'),
+            const SizedBox(height: 6),
+            Text('Last sync: ${data['syncedAt'] ?? 'not available'}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+          ]))),
+        ]);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AppConfig.hasSupabase || Supabase.instance.client.auth.currentUser == null) {
+      return Scaffold(appBar: AppBar(title: const Text('WHOOP')), body: const Center(child: Text('Sign in to Vitalia to view WHOOP data.')));
+    }
+    const sections = ['Overview', 'Recovery', 'Sleep', 'Activity', 'Trends'];
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('WHOOP'),
+        actions: [IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh), tooltip: 'Refresh WHOOP data')],
+      ),
+      body: FutureBuilder<dynamic>(
+        future: dashboard,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) return ListView(padding: const EdgeInsets.all(24), children: [
+            const Icon(Icons.watch_off_outlined, size: 42),
+            const SizedBox(height: 12),
+            const Text('WHOOP data is temporarily unavailable.'),
+            const SizedBox(height: 8),
+            Text('${snapshot.error}', style: const TextStyle(color: Colors.black54)),
+            const SizedBox(height: 12),
+            OutlinedButton.icon(onPressed: _refresh, icon: const Icon(Icons.refresh), label: const Text('Try again')),
+          ]);
+          final data = snapshot.data;
+          if (data is! Map || data['success'] != true) return ListView(padding: const EdgeInsets.all(24), children: const [
+            Text('No authorised WHOOP data is available. Check the WHOOP connection and sync.'),
+          ]);
+          final safeData = Map<String, dynamic>.from(data);
+          return Column(children: [
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(children: sections.map((item) => Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(label: Text(item), selected: section == item, onSelected: (_) => setState(() => section = item)),
+              )).toList()),
+            ),
+            Expanded(child: RefreshIndicator(
+              onRefresh: _refresh,
+              child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+                _sectionBody(safeData),
+                const SizedBox(height: 12),
+                const Text('WHOOP metrics are wearable estimates, not medical diagnoses. Interpret changes alongside symptoms and clinical advice.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              ]),
+            )),
+          ]);
+        },
+      ),
+    );
+  }
+}
+
+class _WhoopTrendCard extends StatelessWidget {
+  const _WhoopTrendCard({required this.title, required this.records, required this.valueKey, required this.unit});
+  final String title;
+  final List<Map<String, dynamic>> records;
+  final String valueKey;
+  final String unit;
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = records.where((row) => row[valueKey] is num).toList();
+    final values = valid.map((row) => (row[valueKey] as num).toDouble()).toList();
+    final latest = values.isEmpty ? null : values.last;
+    final previous = values.length < 2 ? null : values[values.length - 2];
+    final average = values.isEmpty ? null : values.reduce((a, b) => a + b) / values.length;
+    final date = valid.isEmpty ? null : DateTime.tryParse('${valid.last['date'] ?? ''}')?.toLocal();
+    return Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      const SizedBox(height: 8),
+      if (values.isEmpty)
+        const Text('No history available yet.', style: TextStyle(color: Colors.black54))
+      else ...[
+        Row(children: [
+          Expanded(child: Text('${latest!.toStringAsFixed(1)}$unit', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700))),
+          Text('${values.length} records', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+        ]),
+        Text('Average: ${average!.toStringAsFixed(1)}$unit${previous == null ? '' : ' · Previous: ${previous.toStringAsFixed(1)}$unit'}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+        if (date != null) Text('Latest: ${DateFormat('d MMM yyyy').format(date)}', style: const TextStyle(fontSize: 11, color: Colors.black45)),
+        const SizedBox(height: 8),
+        SizedBox(height: 44, child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: values.take(14).map((value) {
+          final min = values.reduce((a, b) => a < b ? a : b);
+          final max = values.reduce((a, b) => a > b ? a : b);
+          final range = max - min;
+          final height = range == 0 ? 24.0 : 10 + ((value - min) / range) * 32;
+          return Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 2), child: Container(height: height, decoration: BoxDecoration(color: const Color(0xFF648273), borderRadius: BorderRadius.circular(4)))));
+        }).toList())),
+      ],
+    ])));
+  }
 }
 
 class _HealthOverview extends StatelessWidget {
