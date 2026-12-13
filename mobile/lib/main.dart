@@ -204,7 +204,7 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ],
         ),
-      ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? _LoggingScreen(onAdd: addEntry, entries: entries) : selectedTab == 3 ? const _NutritionScreen() : selectedTab == 4 ? const _ActivityScreen() : const _WhoopScreen(),
+      ) : selectedTab == 1 ? _HistoryScreen(entries: entries, loading: loading, onRefresh: refresh) : selectedTab == 2 ? _LoggingScreen(onAdd: addEntry, entries: entries) : selectedTab == 3 ? const _NutritionScreen() : selectedTab == 4 ? const _ActivityScreen() : _WhoopScreen(onSynced: refresh),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedTab,
         onDestinationSelected: (i) => setState(() => selectedTab = i),
@@ -393,7 +393,8 @@ class _PlanCard extends StatelessWidget {
  ])));
 }
 class _WhoopScreen extends StatefulWidget {
-  const _WhoopScreen();
+  const _WhoopScreen({required this.onSynced});
+  final Future<void> Function() onSynced;
   @override
   State<_WhoopScreen> createState() => _WhoopScreenState();
 }
@@ -413,6 +414,7 @@ class _WhoopScreenState extends State<_WhoopScreen> {
       throw StateError('Sign in to Vitalia to view WHOOP data.');
     }
     await Supabase.instance.client.functions.invoke('whoop-sync', method: HttpMethod.post);
+    await widget.onSynced();
     final response = await Supabase.instance.client.functions.invoke('whoop-dashboard');
     return response.data;
   }
@@ -513,6 +515,9 @@ class _WhoopScreenState extends State<_WhoopScreen> {
                 if (duration != null) '${duration} min',
                 if (averageHr != null) 'Avg HR ${averageHr} bpm',
                 if (maxHr != null) 'Max HR ${maxHr} bpm',
+                if (workout['caloriesKcal'] != null) '${workout['caloriesKcal']} kcal',
+                if (workout['distanceKm'] is num && (workout['distanceKm'] as num) > 0) '${(workout['distanceKm'] as num).toStringAsFixed(2)} km',
+                if (workout['percentRecorded'] != null) '${workout['percentRecorded']}% recorded',
               ];
               return Card(child: ListTile(
                 leading: const CircleAvatar(child: Icon(Icons.directions_run_outlined)),
@@ -979,7 +984,7 @@ class _EntryTile extends StatelessWidget {
       'blood_pressure' => 'Blood pressure',
       'weight' => 'Weight',
       'meal' => 'Meal',
-      'exercise' => 'Activity',
+      'exercise' => (entry['detail'] as String?)?.isNotEmpty == true ? entry['detail'] as String : 'Activity',
       'symptom' => 'Symptom',
       'lab_result' => 'Lab result',
       'note' => 'Health note',
@@ -993,9 +998,13 @@ class _EntryTile extends StatelessWidget {
       : type == 'exercise' ? '${entry['duration_minutes'] ?? '—'} min'
       : type == 'lab_result' ? '${entry['lab_test_name'] ?? 'Lab'}: ${entry['lab_value'] ?? '—'} ${entry['lab_unit'] ?? ''}'
       : (entry['detail'] as String? ?? 'Entry');
+    final subtitleParts = <String>[DateFormat('d MMM, h:mm a').format(time)];
+    if (entry['source'] == 'whoop') subtitleParts.add('WHOOP detected');
+    final note = (entry['notes'] as String?)?.trim();
+    if (note != null && note.isNotEmpty) subtitleParts.add(note);
     return Card(child: ListTile(
       leading: CircleAvatar(backgroundColor: const Color(0xFFEEF2EC), child: Icon(type == 'glucose' ? Icons.bloodtype_outlined : type == 'blood_pressure' ? Icons.favorite_border : type == 'weight' ? Icons.monitor_weight_outlined : type == 'meal' ? Icons.restaurant_outlined : type == 'symptom' || type == 'note' ? Icons.note_alt_outlined : type == 'lab_result' ? Icons.biotech_outlined : Icons.directions_walk_outlined, color: const Color(0xFF547665))),
-      title: Text(title), subtitle: Text(DateFormat('d MMM, h:mm a').format(time)),
+      title: Text(title), subtitle: Text(subtitleParts.join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
       trailing: Text(value, style: const TextStyle(fontWeight: FontWeight.w600)),
     ));
   }
