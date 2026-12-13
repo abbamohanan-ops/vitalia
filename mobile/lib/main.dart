@@ -441,6 +441,7 @@ class _WhoopScreen extends StatefulWidget {
 class _WhoopScreenState extends State<_WhoopScreen> {
   late Future<dynamic> dashboard;
   String section = 'Overview';
+  String? workoutImportReport;
 
   @override
   void initState() {
@@ -452,7 +453,12 @@ class _WhoopScreenState extends State<_WhoopScreen> {
     if (!AppConfig.hasSupabase || Supabase.instance.client.auth.currentUser == null) {
       throw StateError('Sign in to Vitalia to view WHOOP data.');
     }
-    await Supabase.instance.client.functions.invoke('whoop-sync', method: HttpMethod.post);
+    final syncResponse = await Supabase.instance.client.functions.invoke('whoop-sync', method: HttpMethod.post);
+    final syncData = syncResponse.data is Map ? Map<String, dynamic>.from(syncResponse.data as Map) : <String, dynamic>{};
+    final counts = syncData['counts'] is Map ? Map<String, dynamic>.from(syncData['counts'] as Map) : <String, dynamic>{};
+    if (mounted) setState(() {
+      workoutImportReport = 'WHOOP workouts: ${counts['workouts'] ?? '—'} received · ${counts['imported_exercises'] ?? '—'} copied to Activity. ${syncData['workout_import_warning'] ?? ''}';
+    });
     await widget.onSynced();
     final response = await Supabase.instance.client.functions.invoke('whoop-dashboard');
     return response.data;
@@ -640,6 +646,7 @@ class _WhoopScreenState extends State<_WhoopScreen> {
             Expanded(child: RefreshIndicator(
               onRefresh: _refresh,
               child: ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 28), children: [
+                if (workoutImportReport != null) Card(color: const Color(0xFFEAF2EC), child: Padding(padding: const EdgeInsets.all(12), child: Text(workoutImportReport!, style: const TextStyle(fontSize: 12)))),
                 _sectionBody(safeData),
                 const SizedBox(height: 12),
                 const Text('WHOOP metrics are wearable estimates, not medical diagnoses. Interpret changes alongside symptoms and clinical advice.', style: TextStyle(fontSize: 11, color: Colors.black54)),
